@@ -70,6 +70,8 @@ export const bills = pgTable(
     index('bills_branch_date_idx').on(t.branchId, t.billDate),
     index('bills_cashier_date_idx').on(t.cashierId, t.billDate),
     index('bills_customer_id_idx').on(t.customerId),
+    // The bills list: newest first within the branch (Task 7.3)
+    index('bills_branch_created_idx').on(t.branchId, t.createdAt, t.id),
   ],
 );
 
@@ -110,6 +112,8 @@ export const billLines = pgTable(
   (t) => [
     check('bill_lines_quantity_positive', sql`${t.quantity} > 0`),
     check('bill_lines_discount_non_negative', sql`${t.discountPaise} >= 0`),
+    // A bill's lines: its view, receipt and cancel (Task 7.3)
+    index('bill_lines_bill_id_idx').on(t.billId),
   ],
 );
 
@@ -124,7 +128,11 @@ export const billPayments = pgTable(
     mode: paymentMode('mode').notNull(),
     amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
   },
-  (t) => [check('bill_payments_amount_positive', sql`${t.amountPaise} > 0`)],
+  (t) => [
+    check('bill_payments_amount_positive', sql`${t.amountPaise} > 0`),
+    // A bill's payments: its view and receipt (Task 7.3)
+    index('bill_payments_bill_id_idx').on(t.billId),
+  ],
 );
 
 /**

@@ -92,6 +92,8 @@
 
 **Commit:** `perf(db): add volume seed, measurements and indexes`
 
+**As built (2026-11-29):** the seed writes with `generate_series` SQL in one transaction rather than through the services (a year of bills one at a time would take hours), and keeps their rules: ledger balances never below zero and `item_stock` equal to the ledger, gapless numbers per financial year with `bill_sequences`, amounts from the lines with the rupee rounding of `computeBill`, payments equal to the total, line snapshots. It runs on the database named by `--url-from` (`DATABASE_URL` or `TEST_DATABASE_URL`, so no URL is typed), migrates it first, and refuses production and any database with users, settings or branches. Measured on the local test database (no temporary database could be created: the local role has no CREATEDB). Timings were taken in-process with Supertest through the whole Express app; the script stayed outside the repo. The three indexes come from `EXPLAIN ANALYZE`: a bill's lines and payments, and the bills list's newest-first page. Measuring in the production region waits for PD-03 and Task 7.6.
+
 ---
 
 ## Task 7.4 — Backup and restore
