@@ -418,4 +418,11 @@ Tasks 7.4–7.6 wait for PD-03, so the user asked to run the gate on Tasks 7.1�
 - **First run:** lint passed; the Prettier check failed on 4 files written in Tasks 7.2–7.3 (`request-log.test.ts`, `security.test.ts`, `seed-volume.cli.ts`, `seed-volume.test.ts`). They were formatted with Prettier; layout only.
 - **Second run:** everything passed: lint, format, types, `check:i18n`, and **1,665 tests**. By workspace: shared 444, database 12, backend 910 (4 min 47 s on local PostgreSQL), frontend 299. Every test from Tasks 7.1–7.3 passed on its first run; no code fix was needed.
 - The run emptied the local test database, so the Task 7.3 volume data is gone; `npm run db:seed-volume` recreates it.
-- **Not done yet:** the sabotage proofs of the new protections (login limits, the route-listing permission and audit checks, expired-session cleanup, the compact log). They run at Checkpoint 7, on a throwaway copy.
+- **Sabotage proofs: 16 of 16 protections caught** (same day, at the user's request). They ran on a throwaway copy of `5e473db`, against the local test database. Each protection was removed once and its guarding test went red, then the file was restored and byte-compared:
+  - **Login limits (7.1):** the per IP + username limiter; the per-username limiter; counting only 401 replies; matching the username in any case; IPv6 grouping by /56.
+  - **Sessions (7.2):** the expired-session cleanup on login.
+  - **Request log (7.2):** the compact serializers; leaving out the query string; naming the user and branch.
+  - **Route listing (7.2):** helmet removed; one route's permission check removed (`POST /vendors`); an unlisted write route added; the only `expectAudit` of one action removed.
+  - **Branch scope (7.2):** the receipt loading another branch's bill.
+  - **Volume seed (7.3):** the production refusal; the empty-database refusal.
+- Afterwards the copy matched HEAD again, the real tree was clean, and the copy was deleted (junctions first).
