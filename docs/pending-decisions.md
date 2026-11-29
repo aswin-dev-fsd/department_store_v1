@@ -30,7 +30,7 @@ To settle:
 - Whether each lot keeps its own price (see D-12)
 
 ### PD-03 — Hosting, production database and backups
-Status: Pending. Decide before go-live; the code doesn't depend on it. The user is leaning towards a managed database, Supabase or Neon (2026-10-10).
+Status: Pending. Decide before go-live; the code doesn't depend on it. The user is leaning towards a managed database, Supabase or Neon (2026-10-10). **2026-11-29:** the user will decide it with their manager at go-live. Until then Tasks 7.4 (backup and restore), 7.5 and 7.6 stay BLOCKED: build none of them and choose no host.
 
 **Rule:** put the app server and the database in the **same region**. Every bill runs several queries inside one transaction, so every extra network round trip slows billing and holds stock locks longer.
 

@@ -88,3 +88,11 @@ These protect money and stock. Every change keeps them true.
 - Test data comes from `backend/test/helpers/fixtures.ts` (`createUser`, `createBranch`, `mapUser`, `createClientSettings`, `cookieFor`), not hand-written INSERTs. Every write test asserts its audit row with `expectAudit`.
 - List routes validate with `paginationSchema` and answer a `Page<T>`. Update services lock the row, write and audit only the fields that really changed (`changedFields`), and skip a no-op. A duplicate is a typed error (`INSERT … ON CONFLICT DO NOTHING`, or `isUniqueViolation`), never a 500.
 - Done means the task's tests are written (nothing is run per task; the full `npm run verify` across all workspaces runs at each checkpoint), every new route has a Supertest test, and code that moves stock or allocates bill numbers has a concurrency test. A test of a protection (permission, uniqueness, audit) is proven at the checkpoint by removing the protection once and watching it fail.
+- Hosting is undecided until go-live (PD-03): the user decides it with their manager. Until then Tasks 7.4 (backups), 7.5 and 7.6 stay BLOCKED; build none of them and pick no host.
+
+## Waking sleeping services
+
+Neon and Render's free plans sleep when idle. Wake the service and see it answer before real work, so the first request isn't lost to a cold start.
+
+- **Neon** (staging, and online test runs): suspends after 5 idle minutes; the first connection wakes it in under a second, rarely a few seconds. Run `npm run db:check -- <VARIABLE>` (the `.env` variable naming that database) and run it again if it fails; start once it prints ✓. The test harness already retries the wake itself (3 tries, 5 s apart).
+- **Render** (the staging API): spins down after 15 idle minutes and takes about a minute to start. Through Vercel's `/api` rewrite (30 s limit) the first request fails during that minute and never reaches the API. Before a staging check, call `https://dept-store-api-staging.onrender.com/api/v1/health/live` directly until it answers 200 (allow 2 minutes), then `/api/v1/health` until it reports the database ok: that wakes Neon too.
