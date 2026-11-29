@@ -2,7 +2,7 @@
 
 How the system is built and deployed **as it exists today**. For business rules and the plan, see [project-overview.md](project-overview.md); for decisions, [pending-decisions.md](pending-decisions.md).
 
-Last updated: 2026-10-15 · State: end of Phase 3 (access, then the catalog, the stock ledger and the CSV import, with their screens). Purchases, billing and reports arrive from Phase 4 onwards.
+Last updated: 2026-11-29 · State: Phases 0–6 built, and Phase 7 Tasks 7.1–7.3 (login rate limit, security review, performance check). Tasks 7.4–7.6 (backups, deploy kit, go-live rehearsal) wait for the hosting decision (PD-03), made at go-live.
 
 ## Contents
 
@@ -166,7 +166,7 @@ department_store_v1/
 | Package | Purpose | Output | Used by |
 |---|---|---|---|
 | `@ds/shared` | API contract: money helpers (paise), response-envelope types, health types, the zod schemas of every API area, the permission map, the ledger's movement vocabularies | `shared/dist` (tsc, incremental) | backend, frontend |
-| `@ds/database` | Drizzle client (`createDb`), TLS/connection settings, migration runner, `db:check` / `db:migrate` / `db:generate` CLIs, the schema (access, catalog and ledger tables) | `database/dist` (tsc, incremental) | backend |
+| `@ds/database` | Drizzle client (`createDb`), TLS/connection settings, migration runner, `db:check` / `db:migrate` / `db:generate` CLIs, the schema (access, catalog, ledger, purchase, customer and billing tables) | `database/dist` (tsc, incremental) | backend |
 | `@ds/backend` | Express API | `backend/dist` (tsc) | deployed to Render |
 | `@ds/frontend` | React single-page app | `frontend/dist` (Vite) | deployed to Vercel |
 
@@ -183,24 +183,27 @@ department_store_v1/
 | File | Role |
 |---|---|
 | `src/server.ts` | Entry point: creates the app, `listen(PORT)`, graceful shutdown on SIGTERM/SIGINT (stop accepting, finish in-flight requests, close the DB pool; force-exit after 10 s) |
-| `src/app.ts` | `createApp(deps, { trustProxy })` builds the Express app without listening, so tests drive it with Supertest |
+| `src/app.ts` | `createApp(deps, { trustProxy, logger })` builds the Express app without listening, so tests drive it with Supertest; `logger` (default: the app logger) lets a test read the request log lines |
 | `src/deps.ts` | `AppDeps` — what routes need from outside (today: `db`). Passed in, so tests supply a real test DB or a fake |
 | `src/db.ts` | The process-wide pool: `createDb(env.DATABASE_URL)` (max 10 connections) |
-| `src/routes.ts` | Mounts every module's router under `/api/v1` |
+| `src/routes.ts` | `API_MOUNTS`, the list of every module's router and its path, mounted in order under `/api/v1`. `security.test.ts` walks the same list to check every route (§9) |
 | `src/lib/` | Shared helpers: `response` (envelope), `errors` (typed errors), `logger` (pino, secrets redacted), `audit` (`logAudit` + redaction), `changes` (`changedFields`: what really changed, for before/after audit rows), `db-errors` (`isUniqueViolation`, looks through Drizzle's wrapper), `like` (`likePattern`: a search pattern with the LIKE wildcards `%` and `_` escaped), `temporary-password`, `branch-scope` |
-| `src/modules/<feature>/` | One folder per feature: `routes` → `controller` (req/res only) → `service` (logic) → `model` (database queries only) + tests. Today: `auth`, `branches`, `categories`, `health`, `import`, `items`, `settings`, `stock`, `users`, `vendors` |
-| `src/scripts/` | Operator command-line tasks. `<name>.ts` holds the logic (exported and tested), `<name>.cli.ts` is the thin executable, run with `npm run <name>`; `cli.ts` holds what they share (`out`, `fail`, `CliUsageError`). Today: `setup-client`, `reset-password` and the dev-only `seed-dev` (`npm run db:seed`, see below) |
+| `src/modules/<feature>/` | One folder per feature: `routes` → `controller` (req/res only) → `service` (logic) → `model` (database queries only) + tests. Today: `auth`, `bills`, `branches`, `categories`, `customers`, `health`, `import`, `items`, `purchases`, `reports`, `settings`, `stock` (with adjustments), `users`, `vendors` |
+| `src/middleware/` | `auth` (`requireAuth`), `permissions` (`requirePermission`, `requireBranch`), `validate`, `rateLimit` (the login limits, Task 7.1), `notFound`, `errorHandler` |
+| `src/scripts/` | Operator command-line tasks. `<name>.ts` holds the logic (exported and tested), `<name>.cli.ts` is the thin executable, run with `npm run <name>`; `cli.ts` holds what they share (`out`, `fail`, `CliUsageError`). Today: `setup-client`, `reset-password`, the dev-only `seed-dev` (`npm run db:seed`) and the throwaway-only `seed-volume` (`npm run db:seed-volume`), both below |
 
 **`setup:client`** creates a new client's `client_settings` row and its first Admin, in one transaction. The Admin gets a 16-character temporary password (letters and digits without look-alikes, from `crypto.randomInt`) which the script prints once to the terminal; the database holds only its bcrypt hash and `must_change_password` is set. Two audit rows are written (`client_settings.create`, `user.create`, no actor). It refuses, changing nothing, if any user or settings exist, even when two runs start together (an atomic insert decides the winner). It writes to `DATABASE_URL`, so for staging a variable set in the operator's terminal overrides `.env`; commands are in `docs/dev-setup.md`.
 
-**`db:seed`** (Task 3.8) fills an **empty** development database with demo data by calling the real services: `setupClient` (settings and the Admin), `createBranch` (`TPR`, `CBE`), `createUser` and `setUserBranches` (`cashier1` in Tiruppur, `cashier2` in both branches), `changePassword` and the CSV import for each branch (5 categories and 50 items each, EAN-13 barcodes, prices, opening stock through the ledger). Each account's generated temporary password is replaced straight away through `changePassword` by a fixed public dev password, written in `seed-dev.ts` and `docs/dev-setup.md`: it is hashed like any other, each change writes an `auth.password_change` audit row, and no change is forced at login. These passwords exist only in this dev seed; the Users screen, `setup:client` and `reset-password` still make random temporary ones. The seed refuses in production, answers "already seeded" when both branches exist, and refuses a database that holds any other data. It is several transactions, not one: after a half-way stop, empty the database and run it again.
+**`db:seed`** (Task 3.8) fills an **empty** development database with demo data by calling the real services: `setupClient` (settings and the Admin), `createBranch` (`TPR`, `CBE`), `createUser` and `setUserBranches` (`cashier1` in Tiruppur, `cashier2` in both branches), `changePassword` and the CSV import for each branch (5 categories and 50 items each, EAN-13 barcodes, prices, opening stock through the ledger). Each account's generated temporary password is replaced straight away through `changePassword` by a fixed public dev password, written in `seed-dev.ts` and `docs/dev-setup.md`: it is hashed like any other, each change writes an `auth.password_change` audit row, and no change is forced at login. These passwords exist only in this dev seed; the Users screen, `setup:client` and `reset-password` still make random temporary ones. The seed refuses in production, answers "already seeded" when both branches exist, and refuses a database that holds any other data. It is several transactions, not one: after a half-way stop, empty the database and run it again. Since 2026-10-30 it also adds three demo vendors per branch.
+
+**`db:seed-volume`** (Task 7.3) fills an **empty, throwaway** database with a year of trading in one branch (`VOL`): 20,000 items, 5,000 customers, 100,000 bills (1% cancelled) with about 450,000 lines, their payments and stock movements. It uses set-based SQL (`generate_series`) in one transaction, not the services, so it takes under a minute. It still keeps their rules: ledger balances never below zero and `item_stock` equal to the ledger, gapless bill numbers per financial year, amounts rounded as `computeBill` does. `--url-from DATABASE_URL|TEST_DATABASE_URL` names the target (no URL is typed). It migrates the target first, and refuses production and any database with users, settings or branches. Results: `docs/performance.md`.
 
 ### 5.2 Middleware order (every request)
 
 | # | Middleware | Why here |
 |---|---|---|
 | 0 | `app.set('trust proxy', TRUST_PROXY)` | `req.ip` is the real client behind Vercel + Render |
-| 1 | `pino-http` | First, so even rejected requests are logged; health paths skipped (polled constantly) |
+| 1 | `pino-http` | First, so even rejected requests are logged; one compact line per request (§5.6); health paths skipped (polled constantly) |
 | 2 | `helmet()` | Security headers (HSTS, nosniff, CSP, frame options…); hides `X-Powered-By` |
 | 3 | `cors({ origin: CORS_ORIGIN[], credentials: true })` | Explicit allow-list; other origins get no CORS headers |
 | 4 | `cookieParser()` | Reads the `ds_session` cookie for `requireAuth` |
@@ -209,6 +212,8 @@ department_store_v1/
 | 7 | `notFound` | Unknown routes → 404 envelope |
 | 8 | `errorHandler` | Every error → failure envelope (below) |
 
+`POST /auth/login` alone runs two rate limiters before `validate` (Task 7.1, `middleware/rateLimit.ts`). They count only refused logins (401): 10 per IP + username in 15 minutes, and 30 per username from any IP in an hour (both proposed). Over a limit the answer is 429 `TOO_MANY_ATTEMPTS` with `Retry-After`, given before the password is checked. The username is matched trimmed and in any case, and IPv6 addresses are grouped by /56. The counts live in memory per process, which is enough because each client runs one API process; no `RateLimit-*` headers are sent.
+
 The CSV import is the one route that reads a `text/csv` body: `express.text` (5 MB cap) runs inside that route, after login and the permission check, so a file is read only for someone allowed to send it. The route is mounted ahead of the branches routes on the same prefix, so it answers its own path with its own permission (`admin:import`) instead of inheriting `admin:branches`.
 
 **Route guards** (`backend/src/middleware/`, Task 2.4):
@@ -216,7 +221,7 @@ The CSV import is the one route that reads a `text/csv` body: `express.text` (5 
 | Guard | Does | Fails with |
 |---|---|---|
 | `requireAuth(db)` | Reads `ds_session`, verifies it (`auth.service.verifySession`), sets `req.ctx = { user, activeBranchId, sessionId, sessionToken }` | 401 `UNAUTHORIZED` / `SESSION_EXPIRED` / `ACCOUNT_DISABLED` |
-| `requirePermission(p)` | `can(user.role, p)` from the shared permission map. Without `requireAuth` in front it answers 401 — never "allowed" | 403 `FORBIDDEN` |
+| `requirePermission(p)` | `can(user.role, p)` from the shared permission map. Without `requireAuth` in front it answers 401 — never "allowed". Each handler it makes is recorded (`permissionCheckedBy`), so the security test can find it on every route | 403 `FORBIDDEN` |
 | `requireBranch` / `activeBranchId(req)` | The session's active branch, used to filter every branch-owned query. It reads as empty the moment the cashier is unmapped from the branch or the branch is deactivated (checked in the same query as the session) | 403 `NO_ACTIVE_BRANCH` |
 | `validate({ params, query, body })` | zod-parses each part and replaces it with the parsed value (coerced numbers, defaults, unknown fields dropped) | 422 `VALIDATION_ERROR`, details `[{ path: 'body.quantity', message }]` |
 
@@ -227,6 +232,7 @@ The CSV import is the one route that reads a `text/csv` body: `express.text` (5 
 | `AppError` (business rule) | 400 | specific, e.g. `INSUFFICIENT_STOCK` | message + `details` |
 | `ValidationError` / `ZodError` | 422 | `VALIDATION_ERROR` | `details: [{ path, message }]` |
 | `AuthError` | 401 | `UNAUTHORIZED` (or specific) | message |
+| too many failed logins | 429 | `TOO_MANY_ATTEMPTS` | message + `details.retryAfterSeconds`; `Retry-After` header |
 | `ForbiddenError` | 403 | `FORBIDDEN` (or specific) | message |
 | `NotFoundError` / unknown route | 404 | `NOT_FOUND` | message |
 | malformed JSON body | 400 | `INVALID_JSON` | message |
@@ -267,15 +273,27 @@ Every response uses the envelope: `{ success, data | error, meta: { timestamp, v
 | `GET /api/v1/vendors`, `POST /api/v1/vendors`, `PATCH /api/v1/vendors/:id` | yes | Catalog → Vendors | `Page<Vendor>` (`?search=&active=`) / `Vendor`; all need `vendor:write`. The optional GSTIN must match the 15-character pattern |
 | `GET /api/v1/stock` | yes | Stock | `Page<StockLine>` (every item of the branch with its quantity, by name; `?categoryId=`); `stock:read`. A cashier reads their branch; the Admin names it with `?branchId=` |
 | `GET /api/v1/stock/:itemId/movements` | yes | Stock → history | `Page<StockMovement>`, newest first, with type, quantity, balance after, reason, note, who and when; same branch rule |
+| `POST /api/v1/stock/adjustments` | yes | Stock → Adjust | `{ itemId, quantity (± packs, not 0), reason, note }` → 201 with the stock before and after; `stock:adjust`, active branch. One `adjustment` movement and a `stock.adjust` audit row; below zero is 400 `INSUFFICIENT_STOCK` |
+| `GET /api/v1/purchases`, `GET /api/v1/purchases/:id` | yes | Purchases | `Page<PurchaseSummary>` newest invoice date first (`?status=&vendorId=&from=&to=`) / one purchase with its lines; `purchase:write`, active branch |
+| `POST /api/v1/purchases`, `PUT /api/v1/purchases/:id` | yes | Purchases → editor | A draft (201 / 200); `purchase:write`. The server computes every total; an edit replaces the header and all lines; a posted or cancelled purchase is 400 `DOCUMENT_LOCKED`; the same vendor invoice again is 400 `DUPLICATE_INVOICE` |
+| `POST /api/v1/purchases/:id/post` | yes | Purchases → Post | `purchase:post`. One transaction: stock in through the ledger, new prices applied (each changed item audited), locked; an empty draft is 400 `EMPTY_PURCHASE` |
+| `POST /api/v1/purchases/:id/cancel` | yes | Purchases → Cancel | `{ reason }`, `purchase:cancel`. Stock out through the ledger; stock already sold is 400 `INSUFFICIENT_STOCK`. Prices stay as they are |
+| `GET /api/v1/customers/lookup` | yes | Billing → customer | the customer with `?phone=` (any common format, normalised to 10 digits), or 404; `bill:create`; client-wide, so no branch is needed |
+| `POST /api/v1/bills` | yes | Billing | `{ lines: [{ itemId, quantity, discountPaise }], payments: [{ mode, amountPaise }], customer?, roundOff }` → the saved bill (201); `bill:create`, active branch. One transaction: prices from the items, `computeBill`, payments must equal the total (400 `PAYMENT_MISMATCH`), customer found or created, bill number from `bill_sequences`, lines snapshot the item, then the `sale` movements (a short item rolls back everything, the number too) |
+| `GET /api/v1/bills`, `GET /api/v1/bills/:id` | yes | Bills | `Page<BillSummary>` newest first (`?from=&to=&billNo=&phone=&cashierId=&status=`) / one bill with lines and payments; `bill:read` |
+| `GET /api/v1/bills/:id/receipt` | yes | Billing (after every save), Bills → Reprint | everything the receipt prints: business and branch, bill number, IST date and time, cashier, customer, lines, totals, payments, status; `bill:read`. 404 `NOT_SET_UP` before `setup:client` |
+| `POST /api/v1/bills/:id/cancel` | yes | Bills → Cancel | `{ reason }`, `bill:cancel`. `sale_cancel` movements give the stock back; the number is kept. A branch with any bill answers `CODE_LOCKED` to a new branch code |
+| `GET /api/v1/reports/day-summary`, `/stock`, `/low-stock` | yes | Reports (cashier) | The cashier's own bills that day (`report:own-day-summary`), the branch's stock and low stock (`stock:read`). Strict queries: naming a cashier or branch is 422 |
+| `GET /api/v1/admin/reports/:report` | yes | Reports → All (Admin) | `day-summary`, `item-sales`, `stock`, `low-stock`, `purchase-register` for one branch or (no `branchId`) all; `report:all`. A range is at most 366 days; an unknown branch is 404 |
 
-**Login flow details:** an unknown username is still checked against a dummy bcrypt hash, so response time doesn't reveal which usernames exist. Every failure answers `INVALID_CREDENTIALS` and is audited with the attempted username, never the password. Until a temporary password is changed, every route except me / change-password / logout answers 403 `PASSWORD_CHANGE_REQUIRED`. Every login event writes an audit row in the same transaction (D-30).
+**Login flow details:** an unknown username is still checked against a dummy bcrypt hash, so response time doesn't reveal which usernames exist. Every failure answers `INVALID_CREDENTIALS` and is audited with the attempted username, never the password. Until a temporary password is changed, every route except me / change-password / logout answers 403 `PASSWORD_CHANGE_REQUIRED`. Every login event writes an audit row in the same transaction (D-30). A successful login also deletes every expired session (Task 7.2), so they don't pile up; an expired session is refused whenever it is used.
 
 **Admin routes** (`/admin/*`) need the matching `admin:*` permission; a cashier gets 403. Their conventions apply to every later list and update route:
 - **Lists** take `?limit=20&offset=0` (limit 1–100; digits only, so `1e3` or `0x10` are refused) and answer a `Page`: `{ items, total, limit, offset }`.
 - **Updates** lock the row, change only the fields that really differ, and write one audit row with just those before/after values. A request that changes nothing writes nothing. Status changes get their own action (`branch.deactivate`, `branch.activate`); other edits are `branch.update`, `client_settings.update`.
 - **Duplicates** never surface as a 500: creates use `INSERT … ON CONFLICT DO NOTHING`, and edits translate the database's unique violation into `DUPLICATE_CODE`. Two simultaneous creates of one code give exactly one 201 and one 400.
 - **Deactivating a branch** takes effect on the very next request of any cashier working in it (Task 2.4's session check), so it needs no sign-out.
-- The settings API leaves the GSTIN out until GST is decided (PD-01). The branch-code lock once a branch has bills arrives in Task 5.6 (`TODO(5.6)` in `branches.service.ts`).
+- The settings API leaves the GSTIN out until GST is decided (PD-01). Once a branch has a bill (cancelled ones count) its code is locked: a new code answers 400 `CODE_LOCKED` (Task 5.6).
 
 **User management rules** (`users.service.ts`):
 - The server makes the temporary password (16 characters) and returns it once, on create and on reset. It is stored only as a bcrypt hash and appears in no audit row or list. The user must change it at first login.
@@ -314,11 +332,11 @@ An invalid setting stops the server at startup with a list of variable names —
 
 ### 5.6 Logging
 
-pino writes one JSON line per event. Secrets (`password`, `token`, cookies, `Authorization`, `Set-Cookie`) are redacted; request bodies are never logged. Levels: 5xx → error, 4xx → warn, else info. Business history goes to the audit log (D-30, from Phase 2), not to these logs.
+pino writes one JSON line per event. Each request gets **one compact line** (Task 7.2): `req: { id, method, url }` (the path only: a query string can carry a customer's phone), `res: { statusCode }`, `responseTime`, and `userId` / `branchId` once `requireAuth` has run. Headers and bodies are never logged; secrets (`password`, `token`, cookies, `Authorization`, `Set-Cookie`, `x-vercel-proxy-signature`) are redacted besides. `request-log.test.ts` reads the lines of a real login and checks this. Levels: 5xx → error, 4xx → warn, else info. Business history goes to the audit log (D-30), not to these logs.
 
 ### 5.7 The stock ledger service
 
-`stock.service.postMovements(tx, { branchId, userId, movements })` is the **only** code that changes `item_stock` (Task 3.2); the import calls it for opening stock, and later purchases, bills and adjustments will. It never opens a transaction: the caller passes its own, so a stock change commits or rolls back with the document behind it.
+`stock.service.postMovements(tx, { branchId, userId, movements })` is the **only** code that changes `item_stock` (Task 3.2). Its callers: the import (opening stock), purchase posting and cancelling, bill saving and cancelling, and stock adjustments. It never opens a transaction: the caller passes its own, so a stock change commits or rolls back with the document behind it.
 
 - It locks the stock rows of the items involved with one statement, `SELECT … ORDER BY item_id FOR UPDATE OF item_stock`, joined to `items` so that an item of another branch (or none) is simply not returned and answers 404. One ordered statement means two callers needing overlapping items queue in the same order and cannot deadlock.
 - It walks the movements in order, tracking each item's running balance and its lowest point, and throws `INSUFFICIENT_STOCK` (listing every short item) **before writing anything**. Then it writes all the quantities in one `UPDATE … FROM (VALUES …)` and all the ledger rows in one `INSERT`. Each row records `balance_after`, so the history reads as a running total.
@@ -337,6 +355,9 @@ pino writes one JSON line per event. Secrets (`password`, `token`, cookies, `Aut
 | Migrations | Schema in `database/src/schema/` → `npm run db:generate -- --name=<what>` writes SQL to `database/migrations/` (read before commit) → `runMigrations(url)` applies pending ones and returns how many were new (0 = up to date; `null` = none generated). `db:migrate` prints "Applied N new migration(s)" or "already up to date". Staging runs it during Render's build |
 | Tables (Phase 2) | `client_settings` (single row, `id = 1`), `branches` (code `^[A-Z]{1,3}$`, unique), `users` (username unique ignoring case; role `admin`/`cashier`), `user_branches` (composite key; a branch with mapped users can't be deleted), `sessions` (unique `token_hash`; removed with their user), `audit_logs` (`jsonb` before/after; indexed by entity, time, actor). Migration `0000_access_and_audit` |
 | Tables (Phase 3) | `categories` (name unique per branch, ignoring case), `items` (code unique per branch; barcode unique per branch when present; prices as `bigint` paise; `hsn_code` and `gst_rate numeric(5,2)` stay empty until PD-01), `item_stock` (primary key `item_id`; `CHECK (quantity >= 0)`), `vendors`, `stock_movements` (append-only ledger: signed `quantity` with `CHECK (quantity <> 0)`, `balance_after`, enums `movement_type`, `movement_ref_type`, `adjustment_reason`; `batch_no` and `expiry_date` stay empty until PD-02; indexed by `(item_id, created_at)`). Quantities are `integer`. Every foreign key is `RESTRICT`: nothing is ever deleted, only deactivated. Not enforced in SQL (the service layer does it): that an item's category, and a movement's item, belong to the same branch |
+| Tables (Phase 4) | `purchases` (enum `purchase_status` draft/posted/cancelled; `total_paise` computed by the server; who and when for posting and cancelling, with the reason), `purchase_lines` (`CHECK (quantity > 0)`, `CHECK (cost_price_paise >= 0)`; optional new MRP and selling price, applied at posting; `batch_no` and `expiry_date` stay empty until PD-02). A partial unique index on `(branch_id, vendor_id, lower(vendor_invoice_no))` where not cancelled stops one invoice being entered twice (D-19). Migration `0002_purchases` |
+| Tables (Phase 5) | `customers` (client-wide; unique 10-digit `phone`, optional name), `bills` (enums `bill_status`, `payment_mode`; `fy` + `seq` unique per branch and `bill_no` unique; IST `bill_date`; subtotal, discount, signed round-off and total in paise; cancel fields; tax columns empty until PD-01), `bill_lines` (snapshot of the item's name, code, MRP and price; `CHECK (quantity > 0)`, `CHECK (discount_paise >= 0)`; GST columns empty), `bill_payments` (`CHECK (amount_paise > 0)`), `bill_sequences` (primary key `(branch_id, fy)`; the bill transaction takes the next number with `INSERT … ON CONFLICT DO UPDATE … RETURNING`). Indexes on bills by branch and date, cashier and date, and customer. Migration `0003_billing_and_customers` |
+| Indexes (Task 7.3) | `bill_lines (bill_id)`, `bill_payments (bill_id)` and `bills (branch_id, created_at, id)`, from `EXPLAIN ANALYZE` on a year of data: a bill's view and receipt went from ~75 ms to ~7 ms, and the bills list from ~90 ms to ~13 ms. Migration `0004_bill_read_indexes`; it only adds indexes (`docs/performance.md`) |
 | Column conventions | ids: `bigint` identity read as JS numbers · timestamps: `timestamptz` · `updated_at` refreshed by Drizzle on update · rules that protect data (formats, uniqueness, single row) are database constraints, tested with raw SQL in `backend/test/schema/` |
 | Checks | `npm run db:check [-- TEST_DATABASE_URL]` prints host/db (never credentials), PostgreSQL version, latency and client-side TLS |
 | Migration journal | Drizzle keeps it in the separate `drizzle` schema; app tables live in `public` |
@@ -362,7 +383,8 @@ Rules for later phases (stock ledger, row locks, gapless bill numbers, branch sc
 | Permissions in the UI | Nav links and `RequirePermission` read `me.permissions` from the server (the same map the API enforces), never a role name. This is courtesy: the API checks every call itself |
 | Accessibility | 44 px controls; every input has a label and is linked to its hint and error; errors are `role="alert"`, confirmations `role="status"`; inputs stay focusable (read-only, not disabled) while a request is sent, so keyboard users keep their place, and a second Enter during the request is ignored |
 | Dev server | port 5173; proxies `/api` → `localhost:4000` |
-| Production build | `frontend/dist`: ~482 KB JS (~146 KB gzip) + ~15 KB CSS after Task 2.11 (454 KB after the login screens, 348 KB before them) |
+| Production build | `frontend/dist`: 613.5 kB JS at Checkpoint 6, over Vite's 500 kB chunk warning (§14); 482 KB after Task 2.11, 348 KB before the login screens |
+| Printing | `print/printReceipt.ts` prints the receipt from a hidden iframe, so the billing screen stays put; `print/receipt.css` sets an 80 mm page (72 mm content, monospace). Reports print on A4 without the menus (`print/report.css`). For silent printing at the counter, see `dev-setup.md` (`--kiosk-printing`) |
 
 **Where a visitor is sent** (`requiredRoute`, in this order):
 
@@ -393,7 +415,13 @@ Rules for later phases (stock ledger, row locks, gapless bill numbers, branch sc
 | `/catalog/categories` | Categories | List, add, rename |
 | `/catalog/vendors` | Vendors | Search by name, status filter; add, edit, deactivate (asks first), reactivate |
 | `/stock` | Stock | The number in stock per item (cashier: their branch, with a category filter; Admin: chooses the branch), a Low stock badge, and **Show history** for the movement table |
-| `/billing` | Billing | Placeholder until Phase 5 |
+| `/stock/adjust` | Stock adjustment | Pick the item and see its stock, − / + packs, a reason (a note for "Other"), a "stock X → Y" confirmation; below zero is caught on screen and by the server; the history afterwards. `stock:adjust` |
+| `/purchases` | Purchases | List with status, vendor and date filters; Continue for drafts. `purchase:write` |
+| `/purchases/new`, `/purchases/:id` | Purchase editor | A draft: one vendor box (type and pick), invoice number and date, lines through `ItemPicker` (barcode, then code, on Enter; else a name list). Prices per pack. Post asks first with the line count and total; a posted one is read-only with Cancel (asks for a reason) |
+| `/billing` | Billing | The counter. The scan box (F2) adds by barcode or code, or picks from the name list on the first Enter; the same item again adds 1; quantity and line discount per line; totals from the shared `computeBill`, with a per-bill "round to the nearest rupee" box (D-34, off by default). Payment panel (F8): cash / UPI / card, "rest in cash", change due. Optional customer phone. Save (F9) only when the payments equal the total; then the receipt prints and the screen resets to the scan box. Short stock marks the lines. Key badges show the shortcuts on their controls |
+| `/bills`, `/bills/:id` | Bills | Search by bill number or customer mobile, dates and status, paged. Detail: lines, totals and payments, **Reprint receipt**, and **Cancel** (`bill:cancel`) with a reason and a confirmation naming the bill and total |
+| `/reports` | My reports (cashier) | **My day-end** (today by default: cash expected, UPI, card, the day in full, cancelled bills apart), **Stock**, **Low stock** for the branch. Print on A4 |
+| `/reports/all` | Reports (Admin) | Any of the five reports for one branch or all, a day or a range (checked on screen), with branch or vendor subtotals and grand totals. Print on A4 |
 | `/no-access` | No access | Shown when the role lacks the page's permission |
 
 **Admin screens** (Task 2.11)
@@ -403,7 +431,7 @@ Rules for later phases (stock ledger, row locks, gapless bill numbers, branch sc
 | Structure | `AdminLayout` shows links to the sections the person may open (and "No access" if none). The sections are listed once in `admin/sections.ts` (address, permission, label); the hub, the links and the routes are all built from that list, and each section route also checks its own permission. The API checks every call regardless |
 | Data | `admin/queries.ts`: lists keep the previous page on screen while the next loads. `admin/mutations.ts`: each mutation is a plain options object built from the QueryClient, so tests run it without React, and each refreshes what it makes stale (a branch change also refreshes the user lists, which show branches). Keys live in `admin/keys.ts`, all under `['admin', …]`, so logging out clears them |
 | One-time passwords | `TemporaryPassword` shows a created or reset password until the Admin presses Done. Several can be on screen at once, so a second never replaces one that was not copied. The mutations that carry a password use `gcTime: 0`, so the cache drops the reply as soon as no screen is looking at it; the page holds it in state only while it is shown. If the browser refuses the clipboard, the card says so and the password can be selected by hand |
-| Safeguards | Your own row has no Deactivate or Reset (the server refuses them too). Deactivate and Reset password ask inline first, with Cancel focused. The branch code stays editable, with a hint that it appears on bill numbers (Task 5.6 will lock it once bills exist) |
+| Safeguards | Your own row has no Deactivate or Reset (the server refuses them too). Deactivate and Reset password ask inline first, with Cancel focused. The branch code is editable, with a hint that it appears on bill numbers, until the branch has a bill; then the server refuses a new code (`CODE_LOCKED`, Task 5.6) |
 | Errors | `describeFailure` puts `DUPLICATE_CODE` and `DUPLICATE_USERNAME` next to their fields, server validation next to its fields, and anything else as one message |
 | Limits | Lists page at 20. The branch checklist loads up to 100 active branches. No search or filters yet (`architecture.md` §14) |
 
@@ -436,28 +464,32 @@ Rules for later phases (stock ledger, row locks, gapless bill numbers, branch sc
 | `ApiSuccess`, `ApiFailure`, `ApiResponse`, `ApiMeta`, `ApiErrorBody` | The response envelope |
 | `HealthStatus`, `LivenessStatus` | Health endpoint data |
 | `PERMISSIONS`, `ROLE_PERMISSIONS`, `can` | The role → permission map (a backend test checks the roles match the database enum) |
-| zod schemas and types for auth, branches, users, settings, categories, items, vendors, stock and the CSV import | Validation shared by the server and the forms. Includes `paginationSchema` / `Page<T>`, the query-string pieces `searchTextSchema` and `activeFilterSchema`, and the item price rule (`SELLING_ABOVE_MRP_MESSAGE`) |
+| zod schemas and types for auth, branches, users, settings, categories, items, vendors, stock, the CSV import, purchases, customers, bills, adjustments and reports | Validation shared by the server and the forms. Includes `paginationSchema` / `Page<T>`, the query-string pieces `searchTextSchema` and `activeFilterSchema`, the item price rule (`SELLING_ABOVE_MRP_MESSAGE`), `phoneSchema` / `normalisePhone`, and the report result types |
 | `MOVEMENT_TYPES`, `MOVEMENT_REF_TYPES`, `ADJUSTMENT_REASONS` | The ledger's vocabularies (a backend test checks they equal the database enums) |
-| *(Phase 4+)* billing math | Totals, discounts, round-off |
+| `computeLine`, `computeBill(lines, { roundOff })`, `roundToRupee`, `formatBillNo` | Bill math, used by the server (which decides) and the billing screen (which shows it): subtotal, line discounts, a signed round-off (exactly 50 paise rounds up; none when `roundOff` is false, D-34) and the total, in whole paise; numbers like `TPR/26-27/000123` |
+| `businessDate`, `financialYear` | The IST business date and the April–March financial year (`26-27`), fixed at UTC+05:30 with no date library |
 
 ---
 
 ## 9. Security
 
+Every measure is listed with the test or manual step that verifies it in [security-checklist.md](security-checklist.md) (Task 7.2). `backend/src/security.test.ts` walks every route from `API_MOUNTS` and fails when a route other than the open and session-only ones has no permission check, when a write route's audit actions are not named, or when an action has no test asserting it with `expectAudit`; it also checks helmet's headers.
+
 | Area | As built | Coming |
 |---|---|---|
-| Transport | HTTPS on Vercel and Render (HSTS sent); TLS 1.3 with verified certificate to Neon; channel binding | — |
-| Headers | helmet defaults on every response | — |
+| Transport | HTTPS on Vercel and Render (HSTS sent); TLS 1.3 with verified certificate to Neon; channel binding | production check in Tasks 7.5–7.6 (PD-03) |
+| Headers | helmet defaults on every response (tested: HSTS, nosniff, X-Frame-Options, CSP, Referrer-Policy, COOP, no X-Powered-By) | — |
 | CORS | explicit allow-list; production refuses `*` | — |
 | Secrets | `.env` git-ignored and checked before every commit; staging secrets only in Render's dashboard; production config refuses insecure cookies | — |
 | Errors | unexpected errors return a generic 500; stack and messages stay in server logs | — |
-| Logs | secrets redacted; no request bodies | compact request lines (Task 7.2) |
+| Logs | one compact line per request (no headers, bodies or query strings); secrets redacted (§5.6) | — |
 | Proxies | `trust proxy` configured | real-IP check via audit IPs (Task 2.5) |
-| Auth | Login, logout, me, select-branch, change-password (§5.4); bcrypt cost 12, 72-byte limit, timing-safe for unknown usernames; 32-byte tokens stored as SHA-256; httpOnly SameSite=lax cookie; forced password change enforced by the server. Verified: a real login leaves neither password nor token in the logs (cookies show as `[redacted]`) | login rate limit (Task 7.1) |
-| Audit | `logAudit` in the same transaction as each change; login, failed login, logout, branch switch, password change (and failed change), and the setup of the client and first Admin are all audited. Redaction hides fields named like password / token / secret / hash, but leaves true/false values visible, so a flag such as `mustChangePassword` still shows what changed (an earlier version hid it; found and fixed in Task 2.7) | every later write (D-30) |
-| Branch isolation | `activeBranchId(req)` on every branch-owned query; access ends immediately on unmapping or branch deactivation. Catalog and stock queries filter by branch, so another branch's record is a 404. The one cross-branch read, stock, is open only to `report:all` and needs the branch named | — |
-| Cross-site request forgery | Three layers: the session cookie is `SameSite=lax`; the API reads only `application/json` bodies, which a foreign site can't send without a CORS preflight; and the preflight is refused for any origin but ours. Tested (`auth.routes.test.ts`: text/plain and form bodies → 422, no cookie; foreign-origin preflight gets no allow-origin) and re-checked on staging through Vercel | one more pass in Task 7.2 |
-| Abuse | — | login rate limit (Task 7.1) |
+| Auth | Login, logout, me, select-branch, change-password (§5.4); bcrypt cost 12, 72-byte limit, timing-safe for unknown usernames; 32-byte tokens stored as SHA-256; httpOnly SameSite=lax cookie; forced password change enforced by the server. Verified: a real login leaves neither password nor token in the logs (`request-log.test.ts`). Expired sessions are deleted at each login | — |
+| Audit | `logAudit` in the same transaction as each change; login, failed login, logout, branch switch, password change (and failed change), and the setup of the client and first Admin are all audited. Redaction hides fields named like password / token / secret / hash, but leaves true/false values visible, so a flag such as `mustChangePassword` still shows what changed (an earlier version hid it; found and fixed in Task 2.7). Every write route's actions are named in `security.test.ts` and asserted by a test | — |
+| Branch isolation | `activeBranchId(req)` on every branch-owned query; access ends immediately on unmapping or branch deactivation. Catalog, stock, purchase and bill queries filter by branch, so another branch's record is a 404; each resource has a cross-branch test (listed in the checklist). The cross-branch reads, stock and the Admin reports, are open only to `report:all` | — |
+| Cross-site request forgery | Three layers: the session cookie is `SameSite=lax`; the API reads only `application/json` bodies, which a foreign site can't send without a CORS preflight; and the preflight is refused for any origin but ours. Tested (`auth.routes.test.ts`: text/plain and form bodies → 422, no cookie; foreign-origin preflight gets no allow-origin) and re-checked on staging through Vercel | — |
+| Abuse | login rate limit (§5.2): 10 failures per IP + username in 15 minutes, 30 per username in an hour (proposed) | — |
+| Dependencies | `npm audit --omit=dev`: 0 (2026-11-25, after the zod and body-parser upgrades); 13 moderate in dev-only tools remain (§14) | — |
 
 ---
 
@@ -465,11 +497,11 @@ Rules for later phases (stock ledger, row locks, gapless bill numbers, branch sc
 
 | Package | Runner | What | Count |
 |---|---|---|---|
-| shared | Vitest | money helpers, permission map, bill math, dates and financial years, zod schemas (access, catalog, stock, import, purchases, customers, bills, adjustments, reports) | 442 |
+| shared | Vitest | money helpers, permission map, bill math, dates and financial years, zod schemas (access, catalog, stock, import, purchases, customers, bills, adjustments, reports) | 444 |
 | database | Vitest | URL safety, TLS settings, env guard | 12 |
-| backend | Vitest + Supertest | env, errors, envelope, logger redaction, middleware, auth and sessions, audit, admin APIs, the catalog, vendor, stock, import and purchase APIs (drafts, posting with its concurrency test, cancelling), the stock ledger service with its concurrency tests, operator scripts and the dev seed, the customer and bill APIs (bill numbers, creation and its concurrency tests, cancel, list, view, receipt), stock adjustments with their concurrency test, the four reports and the report routes with who sees what, schema constraints of the access, catalog, ledger, purchase and billing tables (about 3½ min on local PostgreSQL; 31 min against Neon at Checkpoint 5A) | 876 |
-| frontend | Vitest (node) | labels, API client, routing rules, session rules, cache clearing, error text, form checks, Admin and catalog data hooks, paging, branch checklist, admin and catalog sections, stock display rules, the import call, clipboard, the purchase editor's conversions and data hooks, the bill draft and payment arithmetic, the bill and adjustment calls, the bills list and report addresses | 297 |
-| **Total** | | | **1,627** |
+| backend | Vitest + Supertest | env, errors, envelope, logger redaction, middleware, auth and sessions, audit, admin APIs, the catalog, vendor, stock, import and purchase APIs (drafts, posting with its concurrency test, cancelling), the stock ledger service with its concurrency tests, operator scripts and the dev seed, the customer and bill APIs (bill numbers, creation and its concurrency tests, cancel, list, view, receipt), stock adjustments with their concurrency test, the four reports and the report routes with who sees what, the login rate limit, the request log, the route-level security checks, the volume seed, schema constraints of the access, catalog, ledger, purchase and billing tables (4 min 47 s on local PostgreSQL at the Phase 7 interim gate; 31 min against Neon at Checkpoint 5A) | 910 |
+| frontend | Vitest (node) | labels, API client, routing rules, session rules, cache clearing, error text, form checks, Admin and catalog data hooks, paging, branch checklist, admin and catalog sections, stock display rules, the import call, clipboard, the purchase editor's conversions and data hooks, the bill draft and payment arithmetic, the bill and adjustment calls, the bills list and report addresses | 299 |
+| **Total** (Phase 7 interim gate, 2026-11-29) | | | **1,665** |
 
 **Backend test harness** (`backend/test/`):
 
@@ -481,7 +513,7 @@ tests                → createTestDb() (pool 20; { max } for bigger concurrency
                        both refuse to run outside the harness
 ```
 
-Backend test files run one at a time (they share one database), with 30 s timeouts sized for Singapore round trips. On local PostgreSQL a full `npm run verify` takes about 4½ minutes (the backend suite ~3½; Checkpoint 6). It also runs `check:i18n` (Task 6.9), which fails on UI text written into a screen instead of the dictionary; against Neon the backend suite took 31 minutes at Checkpoint 5A. Nothing is run per task, and the gate runs at each checkpoint (`build-plan/README.md`, step 6).
+Backend test files run one at a time (they share one database), with 30 s timeouts sized for Singapore round trips. On local PostgreSQL a full `npm run verify` takes about 5½ minutes (the backend suite ~4¾; Phase 7 interim gate). It also runs `check:i18n` (Task 6.9), which fails on UI text written into a screen instead of the dictionary; against Neon the backend suite took 31 minutes at Checkpoint 5A. Nothing is run per task, and the gate runs at each checkpoint (`build-plan/README.md`, step 6).
 
 ---
 
@@ -506,7 +538,7 @@ Backend test files run one at a time (they share one database), with 30 s timeou
 | Service | Limit | Effect | Handling |
 |---|---|---|---|
 | **Render** Free | sleeps after **15 idle minutes**; **750 instance-hours/month** per workspace, shared by all free services | first request after sleep 30–60 s, which can exceed Vercel's 30 s proxy limit | reload once; optional keep-awake ping |
-| **Neon** Free | sleeps after **5 idle minutes**; **100 CU-hours/month** per project (~400 h awake at 0.25 CU); storage cap | wake-up 1–3 s; over the hours cap the database is **shut off until next month** | let it sleep: Render's health check and the keep-awake ping use `/health/live`, which never touches the database |
+| **Neon** Free (wake it before work: `AGENTS.md` → Waking sleeping services) | sleeps after **5 idle minutes**; **100 CU-hours/month** per project (~400 h awake at 0.25 CU); storage cap | wake-up 1–3 s; over the hours cap the database is **shut off until next month** | let it sleep: Render's health check and the keep-awake ping use `/health/live`, which never touches the database |
 | **Vercel** Hobby | non-commercial use only; 30 s proxied-request timeout | — | dev-only staging (D-31); production elsewhere |
 
 **Optional keep-awake job** (user's choice): cron-job.org → `https://dept-store-api-staging.onrender.com/api/v1/health/live`, schedule `*/10 6-23 * * *`, time zone **Asia/Kolkata**. That keeps Render warm 06:00–24:00 IST (~540 h of 750) while Neon sleeps. Pinging every 4–5 minutes through the database would keep Neon awake ~540 h — over its ~400 h allowance. Render staff discourage keep-awake pings on the free tier.
@@ -524,7 +556,8 @@ Pinned exactly in `package-lock.json` (`.npmrc` → `save-exact=true`).
 | PostgreSQL | 18.6 (Neon, and local for dev and tests) |
 | TypeScript | **6.0.3** — pinned; 7.x breaks `typescript-eslint` |
 | Express / helmet / cors | 5.3.0 / 8.3.0 / 2.8.6 |
-| zod | 4.6.5 |
+| zod | 4.6.7 (from 4.6.5 for GHSA-mrhx-c7xc-m3w5, Task 7.2) |
+| express-rate-limit | 8.7.4 (the login limits) |
 | pino / pino-http | 10.4.0 / 11.0.0 |
 | drizzle-orm / drizzle-kit / pg | 0.45.4 / 0.31.11 / 8.23.1 |
 | dotenv | 18.0.7 |
@@ -541,14 +574,15 @@ Pinned exactly in `package-lock.json` (`.npmrc` → `save-exact=true`).
 | Gap | Impact | Plan |
 |---|---|---|
 | No CI: the gate isn't re-run on GitHub | a push that skipped `npm run verify` still deploys | Add a GitHub Actions workflow running `npm run verify` on every push (needs the user's OK; uses a test DB secret) |
-| Request log lines repeat every response header | noisy Render logs | Compact serializers (Task 7.2) |
-| Render's port-detection probe (`HEAD /`) logs a 404 warning on each deploy | cosmetic | Ignore, or answer `/` quietly (Task 7.2) |
+| Render's port-detection probe (`HEAD /`) logs a 404 warning on each deploy | cosmetic | Not a security item, so left by Task 7.2; proposed: answer `HEAD /` with 204, or leave it (user's choice) |
 | Graceful shutdown not yet observed (Windows can't send SIGTERM) | unverified behaviour | Check Render logs for `Shutting down` on the next deploy |
 | A hop count can be spoofed when the origin is reachable directly (confirmed: a made-up `X-Forwarded-For` sent straight to Render was recorded; through Vercel it is overwritten) | anyone calling `…onrender.com` instead of the Vercel address can pick the IP the server records | Accepted on dev-only staging. Production must reach the app only through its front proxy (network rules or a shared secret header), and Task 7.1 also limits failures per username. `TRUST_PROXY` must be measured again for every environment (AWS too): `dev-setup.md` §11 |
 | Login takes about 2 s on Render Free (median 2.08 s through Vercel, 1.6–2.4 s; ~0.4 s on the dev PC) | slow-feeling login on the free staging CPU (0.1 CPU); bcrypt cost 12 is deliberate | Decide at Checkpoint 2: keep 12 (production hardware will be faster), or make the cost a setting |
-| Failed logins store the attempted username in `audit_logs` | someone who types their password into the username box would have it stored | Decide in Task 7.2: keep as is (useful for spotting attacks), or store only a hash for usernames that don't exist |
-| `npm audit`: 4 moderate (esbuild inside dev-only drizzle-kit) | none at runtime | Accepted; recheck in Task 7.2; never `npm audit fix --force` |
-| Screens (pages, shell, route guard) have no automated tests; only the logic behind them does (routing, session rules, cache, error text, form checks) | a broken screen, as opposed to broken logic, is caught only by the manual browser check done in each task | Component tests need extra packages (Testing Library and a DOM environment, or Playwright), which need approval. Revisit before the billing screen (Phase 5), where the cost of a UI regression is highest |
+| The per-username login limit can be used to lock an account: 30 wrong passwords from anywhere lock it for up to an hour | a nuisance attack on a known username | The price of a spoofable IP (row above); the user confirms the limits |
+| Searching bills by part of a bill number reads every bill of the branch (`ILIKE '%…%'`, ~100 ms at a year of data) | slower with years of bills | A trigram index (`pg_trgm`) or prefix search, if it becomes slow (`performance.md`) |
+| Failed logins store the attempted username in `audit_logs` | someone who types their password into the username box would have it stored | Task 7.2 left it for the user: keep as is (useful for spotting attacks), or store only a hash for usernames that don't exist |
+| `npm audit`: 13 moderate, 0 high, all in dev-only tools: `esbuild ≤0.24.2` inside `drizzle-kit` (still in the newest, 0.31.11) and `minimatch` inside `eslint` / `typescript-eslint` | none at runtime (`npm audit --omit=dev` reports 0) | esbuild accepted since Task 1.4; minimatch proposed as accepted until `typescript-eslint` 8.74 is checked against TypeScript 6.0. Never `npm audit fix --force` (it downgrades drizzle-kit) |
+| Screens (pages, shell, route guard) have no automated tests; only the logic behind them does (routing, session rules, cache, error text, form checks) | a broken screen, as opposed to broken logic, is caught only by a manual browser check (the counter checklist, Task 5.11, is still waiting for its run) | Component tests need extra packages (Testing Library and a DOM environment, or Playwright), which need approval. Most worth it for the billing screen, where a UI regression costs most |
 | Field messages from the `@ds/shared` schemas ("Enter the username", …) are English text, not `t()` keys | forms would still show English field errors once the Tamil dictionary exists (FP-07) | When FP-07 starts, make the schemas return message keys and translate them in the frontend |
 | The Admin's branch and user lists have no search or filters (the catalog lists do), and the cashier branch checklist shows at most 100 active branches | a store with many staff pages through users 20 at a time; more than 100 branches would hide some in the checklist | Add search and a role/status filter when a client needs them (the API already filters users by role and status); the 100-branch limit is far beyond a department store chain |
 | The Admin's stock list has no category filter and no category names | the categories API cannot be asked about another branch, so the screen has nothing to filter or label with | A small API change: the category name in each stock row, or `?branchId=` on categories |
@@ -557,8 +591,9 @@ Pinned exactly in `package-lock.json` (`.npmrc` → `save-exact=true`).
 | The import's problem messages are the server's English text, and the catalog and stock screens show other server text only through the dictionary | not translatable once Tamil exists (FP-07) | Return message keys with the problems when FP-07 starts |
 | Since 2026-10-15 nothing is run per task, so tasks pushed between checkpoints deploy to staging unchecked | a broken task can reach staging until the next checkpoint | Accepted for speed; the first gap (a GitHub Actions run of the gate on every push, not waited for) would catch it |
 | npm warns on every install that the install scripts of `bcrypt` and `esbuild` are not on its `allowScripts` list | none today: bcrypt's prebuilt binary loads and esbuild uses its platform package (the auth tests pass from a clean install) | Review with `npm approve-scripts` if npm starts enforcing the list |
-| The frontend bundle is 550 kB (161 kB gzipped; 524 kB at Checkpoint 3), over Vite's 500 kB chunk warning | every `npm run build` prints the warning; nothing breaks, but the first page load grows with each phase | Split by route with `React.lazy` when the size starts to matter (the billing screen is the large one still to come); raise the limit only knowingly |
-| Production platform undecided (AWS leaning) | deploy kit and backups (Tasks 7.4–7.5) wait for it | PD-03 |
+| The frontend bundle is 613.5 kB (Checkpoint 6; 524 kB at Checkpoint 3), over Vite's 500 kB chunk warning | every `npm run build` prints the warning; nothing breaks, but the first page load grows with each phase | Split by route with `React.lazy` when the size starts to matter; raise the limit only knowingly |
+| Performance was measured on the dev PC only, with no network between the app and the database, and one request at a time (`performance.md`) | production times will add the app ↔ database round trips | Measure in the production region at the go-live rehearsal (Task 7.6) |
+| Production platform undecided (AWS leaning) | backups, the deploy kit and the go-live rehearsal (Tasks 7.4–7.6) are BLOCKED | PD-03: the user decides it with their manager at go-live |
 
 ---
 
