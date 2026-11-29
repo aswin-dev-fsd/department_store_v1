@@ -239,7 +239,8 @@ export function BillingPage() {
         <h1 className="sr-only">{t('billing.title')}</h1>
 
         <section aria-label={t('billing.linesCaption')} className="flex min-h-0 flex-col gap-3">
-          <div className="rounded-lg border border-slate-200 bg-white p-3">
+          {/* Its own layer above the grid, so the match list covers the grid's sticky header */}
+          <div className="relative z-20 rounded-lg border border-slate-200 bg-white p-3">
             <ItemPicker
               keyHint={t('billing.keySearch')}
               inputRef={pickerRef}
