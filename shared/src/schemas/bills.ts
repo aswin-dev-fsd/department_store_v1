@@ -64,6 +64,12 @@ export const createBillSchema = z.strictObject({
    * always sends it, unticked by default; left out, the bill is rounded, as before D-34.
    */
   roundOff: z.boolean({ error: 'Choose whether to round the total' }).default(true),
+  /**
+   * One random UUID per bill draft (D-35), so a save whose reply was lost can be sent again: the
+   * same key answers the bill already saved instead of making a second one. Optional for older
+   * callers; the counter screen always sends it.
+   */
+  idempotencyKey: z.uuid({ error: 'Send the draft’s key as a UUID' }).optional(),
 });
 export type CreateBillInput = z.infer<typeof createBillSchema>;
 

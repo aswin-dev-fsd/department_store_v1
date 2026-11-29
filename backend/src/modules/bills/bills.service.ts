@@ -2,6 +2,7 @@
 // browser sends ids, quantities, discounts, payments and an optional customer; every price and
 // total is worked out here with the shared bill math, so the screen's preview and the stored bill
 // agree. Every bill is audited (D-30).
+import { createHash } from 'node:crypto';
 import type { Db, DbOrTx } from '@ds/database';
 import {
   businessDate,
@@ -18,6 +19,7 @@ import {
   type Receipt,
 } from '@ds/shared';
 import { logAudit } from '../../lib/audit.js';
+import { isUniqueViolationOf } from '../../lib/db-errors.js';
 import { AppError, NotFoundError, ValidationError } from '../../lib/errors.js';
 import type { RequestContext } from '../../middleware/auth.js';
 import { findOrCreateByPhone } from '../customers/customers.service.js';
@@ -131,6 +133,103 @@ function priceBill(input: CreateBillInput, items: Map<number, SellableItem>): Co
   }
 }
 
+/** The constraint that lets only one save of a draft commit (D-35). */
+const IDEMPOTENCY_KEY_CONSTRAINT = 'bills_idempotency_key_key';
+
+/**
+ * A fingerprint of what the counter sent, leaving out the key (D-35): the same draft sent again
+ * gives the same hash, and any change to a line, a payment, the customer or the rounding does not.
+ * Taken from the parsed input, so spacing in a phone or name does not count as a change.
+ */
+export function requestHashOf(input: CreateBillInput): string {
+  const canonical = JSON.stringify({
+    lines: input.lines.map((line) => [line.itemId, line.quantity, line.discountPaise]),
+    payments: input.payments.map((payment) => [payment.mode, payment.amountPaise]),
+    customer: input.customer ? [input.customer.phone, input.customer.name ?? null] : null,
+    roundOff: input.roundOff,
+  });
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
+/**
+ * The bill already saved under this key, when this is a retry of the same draft by the same
+ * cashier at the same branch; undefined when the key is new. Anything else under a used key is
+ * refused with 409 IDEMPOTENCY_KEY_REUSED and saves nothing: a changed draft learns the number
+ * of the bill that was saved, another branch learns nothing about it.
+ */
+async function replayOf(
+  db: Db,
+  ctx: RequestContext,
+  branchId: number,
+  key: string,
+  hash: string,
+): Promise<Bill | undefined> {
+  const saved = await model.findBillByIdempotencyKey(db, key);
+  if (!saved) return undefined;
+  if (saved.branchId !== branchId) {
+    throw new AppError(
+      'IDEMPOTENCY_KEY_REUSED',
+      'This idempotency key was already used for another bill',
+      undefined,
+      409,
+    );
+  }
+  if (saved.cashierId !== ctx.user.id || saved.requestHash !== hash) {
+    throw new AppError(
+      'IDEMPOTENCY_KEY_REUSED',
+      `Bill ${saved.billNo} was already saved with this key; this bill was not saved`,
+      { billNo: saved.billNo },
+      409,
+    );
+  }
+  return loadBill(db, branchId, saved.id);
+}
+
+/**
+ * Save a bill, safe to retry (D-35): with an idempotency key already used for this same draft,
+ * the bill saved then is answered (`created: false`) and nothing is written: no number, no stock
+ * movement, no audit row. Two saves of one draft at once both run the transaction below; the
+ * unique key lets one commit, the other rolls back whole (its number included, so the numbers
+ * stay gapless) and answers the bill that committed.
+ */
+export async function saveBill(
+  db: Db,
+  ctx: RequestContext,
+  branchId: number,
+  input: CreateBillInput,
+  at: Date,
+  ip: string | null,
+): Promise<{ bill: Bill; created: boolean }> {
+  const key = input.idempotencyKey?.toLowerCase();
+  if (key === undefined) {
+    return { bill: await writeBill(db, ctx, branchId, input, at, ip, null), created: true };
+  }
+  const keyed = { key, hash: requestHashOf(input) };
+  const earlier = await replayOf(db, ctx, branchId, keyed.key, keyed.hash);
+  if (earlier) return { bill: earlier, created: false };
+  try {
+    return { bill: await writeBill(db, ctx, branchId, input, at, ip, keyed), created: true };
+  } catch (error) {
+    if (isUniqueViolationOf(error, IDEMPOTENCY_KEY_CONSTRAINT)) {
+      const winner = await replayOf(db, ctx, branchId, keyed.key, keyed.hash);
+      if (winner) return { bill: winner, created: false };
+    }
+    throw error;
+  }
+}
+
+/** Save a bill and answer it, a retry answering the bill already saved (see `saveBill`). */
+export async function createBill(
+  db: Db,
+  ctx: RequestContext,
+  branchId: number,
+  input: CreateBillInput,
+  at: Date,
+  ip: string | null,
+): Promise<Bill> {
+  return (await saveBill(db, ctx, branchId, input, at, ip)).bill;
+}
+
 /**
  * Save a complete bill in one transaction (overview §7.3; Task 5.5): load the items and their
  * prices, compute the totals, check the payments add up to the total exactly, find or create the
@@ -139,17 +238,19 @@ function priceBill(input: CreateBillInput, items: Map<number, SellableItem>): Co
  * ledger), rolls all of it back, the bill number too, so the numbers stay gapless.
  *
  * `at` is the moment of the sale; it decides the financial year and the IST business date.
+ * `keyed` is the draft's idempotency key and request hash, stored on the bill (D-35).
  *
  * The bill number's row stays locked from its allocation until the commit, so bills of one branch
  * queue there; the saved bill is read back after the commit, to keep that wait short.
  */
-export async function createBill(
+async function writeBill(
   db: Db,
   ctx: RequestContext,
   branchId: number,
   input: CreateBillInput,
   at: Date,
   ip: string | null,
+  keyed: { key: string; hash: string } | null,
 ): Promise<Bill> {
   const billId = await db.transaction(async (tx) => {
     const items = await requireItems(tx, branchId, input);
@@ -190,6 +291,8 @@ export async function createBill(
       discountPaise: amounts.discountPaise,
       roundOffPaise: amounts.roundOffPaise,
       totalPaise: amounts.totalPaise,
+      idempotencyKey: keyed?.key ?? null,
+      requestHash: keyed?.hash ?? null,
       createdAt: at,
     });
     await model.insertLines(
@@ -241,6 +344,7 @@ export async function createBill(
         lineCount: input.lines.length,
         payments: input.payments,
         customerId: bill.customerId,
+        ...(keyed && { idempotencyKey: keyed.key }),
       },
       ip,
     });

@@ -13,7 +13,8 @@ import { billsController } from './bills.controller.js';
 
 /**
  * /api/v1/bills — the active branch's bills (cashiers; not the Admin)
- * - POST /             save a bill: one transaction for the number, money and stock (bill:create)
+ * - POST /             save a bill: one transaction for the number, money and stock (bill:create);
+ *                      the same idempotencyKey again answers the saved bill with 200 (D-35)
  * - GET  /             find bills (?from=&to=&billNo=&phone=&cashierId=&status=&limit=&offset=)
  * - GET  /:id          one bill with its lines and payments (bill:read)
  * - GET  /:id/receipt  everything the receipt prints (bill:read)

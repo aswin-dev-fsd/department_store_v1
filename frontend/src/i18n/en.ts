@@ -541,6 +541,10 @@ export const en = {
   'billing.saving': 'Saving…',
   'billing.saveHint': 'Save is ready when every line is valid and the payments equal the total.',
   'billing.saved': 'Bill {billNo} saved.',
+  'billing.keyReused':
+    'Bill {billNo} was already saved before the connection dropped; changes made after that were not saved. Check it in Bills and cancel it if it is wrong. Saving again saves this screen as a new bill.',
+  'billing.keyReusedNoNumber':
+    'This bill was already saved before the connection dropped; changes made after that were not saved. Check it in Bills and cancel it if it is wrong. Saving again saves this screen as a new bill.',
   'billing.printFailed':
     'The bill is saved, but the receipt did not print: {reason} Reprint it from the Bills screen.',
   'bills.title': 'Bills',
@@ -633,6 +637,8 @@ export const en = {
   'error.EMPTY_PURCHASE': 'Add at least one line before posting.',
   'error.PAYMENT_MISMATCH': 'The payments do not add up to the bill total. Check the amounts.',
   'error.INSUFFICIENT_STOCK': 'Not enough stock for this. Some of it has already been sold.',
+  'error.IDEMPOTENCY_KEY_REUSED':
+    'This bill was already saved before the connection dropped. Check it in Bills.',
 } as const;
 
 export type MessageKey = keyof typeof en;

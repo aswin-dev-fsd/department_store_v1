@@ -30,6 +30,18 @@ describe('createBillSchema', () => {
     expect(createBillSchema.safeParse({ ...valid(), roundOff: 'no' }).success).toBe(false);
   });
 
+  it('takes an optional idempotency key (D-35), a UUID, and refuses anything else', () => {
+    const key = '3f2c8a1e-5b7d-4c9a-8e21-6d4f0b9a7c35';
+    expect(createBillSchema.parse({ ...valid(), idempotencyKey: key }).idempotencyKey).toBe(key);
+    expect(createBillSchema.parse(valid()).idempotencyKey).toBeUndefined();
+    for (const bad of ['', 'not-a-uuid', '3f2c8a1e5b7d4c9a8e216d4f0b9a7c35', 42, null]) {
+      expect(
+        firstIssuePath(createBillSchema.safeParse({ ...valid(), idempotencyKey: bad })),
+        String(bad),
+      ).toBe('idempotencyKey');
+    }
+  });
+
   it('treats a left-out discount as none', () => {
     const parsed = createBillSchema.parse({ ...valid(), lines: [{ itemId: 7, quantity: 1 }] });
     expect(parsed.lines[0]).toEqual({ itemId: 7, quantity: 1, discountPaise: 0 });

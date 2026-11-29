@@ -506,6 +506,7 @@ Payment: Cash ₹500 + UPI ₹536 = ₹1,036 ✓
    7. Insert the bill, its lines and payments, and post `sale` movements.
    8. Commit.
 5. The receipt prints, and the screen resets for the next customer.
+6. **If the connection drops while saving** (D-35): the screen keeps the bill and shows the error; pressing Save again is safe. Each draft carries one random key, sent with every save of it, so if the first save did reach the server, the retry gets that same bill back: no second bill, no stock taken twice, no number used. If the bill was changed after the error, the server refuses the changed one (`IDEMPOTENCY_KEY_REUSED`) and the screen names the bill that was saved, to check in Bills; saving again then makes a new bill.
 
 ### 7.4 Cancelling a bill
 1. Find the bill by number, date, or customer phone.
@@ -614,6 +615,7 @@ v1 doesn't record the opening cash float or shortages. The report is the referen
 | `NOT_FOUND` | 404 | Record doesn't exist in the active branch |
 | `INSUFFICIENT_STOCK` | 400 | A sale, purchase cancel or adjustment would make stock negative; `details` lists the items |
 | `PAYMENT_MISMATCH` | 400 | Payments don't equal the bill total |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | A bill save whose `idempotencyKey` already belongs to a saved bill with different contents, another cashier or another branch (D-35); nothing was saved. `details.billNo` names the saved bill, for the same branch only |
 | `DOCUMENT_LOCKED` | 400 | Editing or posting a purchase that is no longer a draft, or cancelling an already-cancelled document |
 | `EMPTY_PURCHASE` | 400 | Posting a draft purchase that has no lines |
 | `DUPLICATE_INVOICE` | 400 | The vendor invoice was already entered |
