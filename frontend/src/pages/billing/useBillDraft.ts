@@ -42,6 +42,8 @@ export type BillDraftAction =
       item: Pick<Item, 'id' | 'code' | 'name' | 'mrpPaise' | 'sellingPricePaise' | 'stock'>;
     }
   | { type: 'setQuantity'; key: string; quantity: string }
+  /** The counter's + / − keys: from the quantity in the state, so held-down keys all count. */
+  | { type: 'stepQuantity'; key: string; delta: number }
   | { type: 'setDiscount'; key: string; discount: string }
   | { type: 'remove'; key: string }
   | { type: 'reset' };
@@ -95,6 +97,14 @@ export function billDraftReducer(state: BillDraft, action: BillDraftAction): Bil
       return {
         lines: state.lines.map((line) =>
           line.key === action.key ? { ...line, quantity: action.quantity } : line,
+        ),
+      };
+    case 'stepQuantity':
+      return {
+        lines: state.lines.map((line) =>
+          line.key === action.key
+            ? { ...line, quantity: stepQuantity(line.quantity, action.delta) }
+            : line,
         ),
       };
     case 'setDiscount':
@@ -194,6 +204,37 @@ export function summarizeDraft(draft: BillDraft, roundOff = true): DraftSummary 
   };
 }
 
+/** The quantity after the counter's + or − key: one pack more or less, never below 1. */
+export function stepQuantity(text: string, delta: number): string {
+  const current = parsePacks(text);
+  return String(current === null ? 1 : Math.max(1, current + delta));
+}
+
+/** The line holding an item, if the bill has one: after a scan, the line it added to. */
+export function keyOfItem(lines: readonly DraftLine[], itemId: number): string | undefined {
+  return lines.find((line) => line.itemId === itemId)?.key;
+}
+
+/**
+ * The line selected after the ↑ (−1) or ↓ (+1) key: the next one, stopping at both ends. With
+ * nothing selected it starts from the last line, the one most recently added.
+ */
+export function moveSelection(
+  lines: readonly DraftLine[],
+  selected: string | undefined,
+  step: 1 | -1,
+): string | undefined {
+  if (lines.length === 0) return undefined;
+  const index = lines.findIndex((line) => line.key === selected);
+  if (index === -1) return lines[lines.length - 1]!.key;
+  return lines[Math.min(Math.max(index + step, 0), lines.length - 1)]!.key;
+}
+
+/** The packs on the bill, counting the lines whose quantity can be read. */
+export function packsOf(lines: readonly DraftLine[]): number {
+  return lines.reduce((sum, line) => sum + (parsePacks(line.quantity) ?? 0), 0);
+}
+
 /** The counter's bill draft: state, its preview, and the actions the screen uses. */
 export function useBillDraft(roundOff: boolean) {
   const [draft, dispatch] = useReducer(billDraftReducer, EMPTY_DRAFT);
@@ -205,6 +246,7 @@ export function useBillDraft(roundOff: boolean) {
       dispatch({ type: 'add', item }),
     setQuantity: (key: string, quantity: string) =>
       dispatch({ type: 'setQuantity', key, quantity }),
+    stepQuantity: (key: string, delta: number) => dispatch({ type: 'stepQuantity', key, delta }),
     setDiscount: (key: string, discount: string) =>
       dispatch({ type: 'setDiscount', key, discount }),
     remove: (key: string) => dispatch({ type: 'remove', key }),

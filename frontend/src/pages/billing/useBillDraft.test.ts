@@ -1,6 +1,15 @@
 import { computeBill } from '@ds/shared';
 import { describe, expect, it } from 'vitest';
-import { billDraftReducer, EMPTY_DRAFT, summarizeDraft, type BillDraft } from './useBillDraft';
+import {
+  billDraftReducer,
+  EMPTY_DRAFT,
+  keyOfItem,
+  moveSelection,
+  packsOf,
+  stepQuantity,
+  summarizeDraft,
+  type BillDraft,
+} from './useBillDraft';
 
 // The overview §6.4 items
 const rice = {
@@ -209,5 +218,57 @@ describe('summarizeDraft', () => {
       ready: false,
       input: [],
     });
+  });
+});
+
+describe('the counter keys on lines', () => {
+  it('stepQuantity adds or takes one pack, never below 1, and turns unreadable text into 1', () => {
+    expect(stepQuantity('2', 1)).toBe('3');
+    expect(stepQuantity('2', -1)).toBe('1');
+    expect(stepQuantity('1', -1)).toBe('1');
+    expect(stepQuantity('', 1)).toBe('1');
+    expect(stepQuantity('x', -1)).toBe('1');
+  });
+
+  it('the stepQuantity action works from the quantity in the state, so a held-down key counts every press', () => {
+    let draft = add(EMPTY_DRAFT, rice, oil);
+    const key = draft.lines[1]!.key;
+    for (let press = 0; press < 3; press++) {
+      draft = billDraftReducer(draft, { type: 'stepQuantity', key, delta: 1 });
+    }
+    draft = billDraftReducer(draft, { type: 'stepQuantity', key, delta: -1 });
+    expect(draft.lines.map((line) => line.quantity)).toEqual(['1', '3']);
+  });
+
+  it('keyOfItem finds the line of an item, which is the line a scan just added to', () => {
+    const draft = add(EMPTY_DRAFT, rice, oil, rice);
+    expect(keyOfItem(draft.lines, oil.id)).toBe(draft.lines[1]!.key);
+    expect(keyOfItem(draft.lines, rice.id)).toBe(draft.lines[0]!.key);
+    expect(keyOfItem(draft.lines, 999)).toBeUndefined();
+  });
+
+  it('moveSelection moves up and down the lines, stopping at both ends', () => {
+    const { lines } = add(EMPTY_DRAFT, rice, oil, soap);
+    const [first, second, third] = lines.map((line) => line.key);
+    expect(moveSelection(lines, second, -1)).toBe(first);
+    expect(moveSelection(lines, first, -1)).toBe(first);
+    expect(moveSelection(lines, second, 1)).toBe(third);
+    expect(moveSelection(lines, third, 1)).toBe(third);
+  });
+
+  it('moveSelection starts from the last line when nothing is selected, and is empty for no lines', () => {
+    const { lines } = add(EMPTY_DRAFT, rice, oil);
+    expect(moveSelection(lines, undefined, -1)).toBe(lines[1]!.key);
+    expect(moveSelection([], undefined, 1)).toBeUndefined();
+  });
+
+  it('packsOf counts the packs on the lines that can be counted', () => {
+    let draft = add(EMPTY_DRAFT, rice, rice, oil, soap);
+    draft = billDraftReducer(draft, {
+      type: 'setQuantity',
+      key: draft.lines[2]!.key,
+      quantity: 'x',
+    });
+    expect(packsOf(draft.lines)).toBe(3);
   });
 });

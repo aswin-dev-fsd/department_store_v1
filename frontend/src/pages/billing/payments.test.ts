@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  draftForPayMode,
   EMPTY_PAYMENTS,
+  nextPayMode,
   paiseToRupeesText,
   restInCash,
   summarizePayments,
@@ -90,6 +92,34 @@ describe('restInCash', () => {
     expect(restInCash(unreadable, TOTAL)).toBe(unreadable);
     const covered = pay({ card: '1036' });
     expect(restInCash(covered, TOTAL)).toBe(covered);
+  });
+});
+
+describe('draftForPayMode (the F8 payment step)', () => {
+  it('puts the whole total on cash, keeping the cash received, and clears the other modes', () => {
+    const draft = draftForPayMode('cash', TOTAL, pay({ upi: '100', tendered: '2000' }));
+    expect(draft).toEqual({ cash: '1036.00', upi: '', card: '', tendered: '2000' });
+    expect(summarizePayments(draft, TOTAL)).toMatchObject({ ready: true, changePaise: 96400 });
+  });
+
+  it.each(['upi', 'card'] as const)('puts the whole total on %s, with no cash received', (mode) => {
+    const draft = draftForPayMode(mode, TOTAL, pay({ cash: '500', tendered: '2000' }));
+    expect(draft).toEqual({ ...EMPTY_PAYMENTS, [mode]: '1036.00' });
+    expect(summarizePayments(draft, TOTAL).input).toEqual([{ mode, amountPaise: TOTAL }]);
+  });
+
+  it('keeps what was typed for a split, so the cashier fills the parts', () => {
+    const typed = pay({ cash: '500', upi: '536' });
+    expect(draftForPayMode('split', TOTAL, typed)).toBe(typed);
+  });
+});
+
+describe('nextPayMode', () => {
+  it('steps through cash, UPI, card and split, and wraps around both ways', () => {
+    expect(nextPayMode('cash', 1)).toBe('upi');
+    expect(nextPayMode('card', 1)).toBe('split');
+    expect(nextPayMode('split', 1)).toBe('cash');
+    expect(nextPayMode('cash', -1)).toBe('split');
   });
 });
 

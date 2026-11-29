@@ -13,6 +13,8 @@ interface PaymentPanelProps {
   problem: string | null;
   /** Wraps the panel, so F8 can put the cursor in its first field. */
   panelRef?: Ref<HTMLFieldSetElement>;
+  /** Inside the payment step, which has its own title, the panel's title is for screen readers only. */
+  showTitle?: boolean;
 }
 
 const modeLabel = {
@@ -33,15 +35,20 @@ export function PaymentPanel({
   onChange,
   problem,
   panelRef,
+  showTitle = true,
 }: PaymentPanelProps) {
   const remaining = summary.remainingPaise;
 
   return (
     <fieldset ref={panelRef} className="flex flex-col gap-3">
-      <legend className="mb-2 font-semibold" title={t('billing.keyPaymentTitle')}>
-        {t('billing.pay.title')}
-        <KeyHint>{t('billing.keyPayment')}</KeyHint>
-      </legend>
+      {showTitle ? (
+        <legend className="mb-2 font-semibold" title={t('billing.keyPaymentTitle')}>
+          {t('billing.pay.title')}
+          <KeyHint>{t('billing.keyPayment')}</KeyHint>
+        </legend>
+      ) : (
+        <legend className="sr-only">{t('billing.pay.splitTitle')}</legend>
+      )}
       {PAYMENT_MODES.map((mode) => (
         <TextField
           key={mode}

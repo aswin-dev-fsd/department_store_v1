@@ -14,6 +14,13 @@ interface ItemPickerProps {
   inputRef?: Ref<HTMLInputElement>;
   /** A key that brings the cursor here (the billing screen's F2), shown after the label. */
   keyHint?: string;
+  /**
+   * A key pressed while the box is empty and no list is open (the billing screen uses + − Delete
+   * ↑ ↓ Esc on its lines). Return true when it was used, and the box ignores it.
+   */
+  onIdleKey?: (key: string) => boolean;
+  /** The line of help under the box; the default explains Enter and the arrow keys. */
+  hint?: string;
 }
 
 /** The exact item for a scanned barcode or typed code, or null when neither matches. */
@@ -49,6 +56,8 @@ export function ItemPicker({
   label = t('picker.label'),
   inputRef,
   keyHint,
+  onIdleKey,
+  hint = t('picker.hint'),
 }: ItemPickerProps) {
   const id = useId();
   const listId = `${id}-list`;
@@ -123,6 +132,10 @@ export function ItemPicker({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (text === '' && !matches && onIdleKey?.(event.key)) {
+      event.preventDefault();
+      return;
+    }
     if (matches && event.key === 'ArrowDown') {
       event.preventDefault();
       setActive((index) => Math.min(index + 1, matches.length - 1));
@@ -168,7 +181,7 @@ export function ItemPicker({
         className="h-11 w-full rounded-md border border-slate-400 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
       />
       <p id={`${id}-hint`} className="mt-1 text-sm text-slate-600">
-        {busy ? t('picker.searching') : t('picker.hint')}
+        {busy ? t('picker.searching') : hint}
       </p>
       {problem && (
         <p role="alert" className="mt-1 text-sm text-red-700">

@@ -1,7 +1,7 @@
 import { normalisePhone } from '@ds/shared';
 import { errorMessage } from '../../api/errors';
 import { useCustomerLookup } from '../../bills/queries';
-import { TextField } from '../../components/ui';
+import { KeyHint, TextField } from '../../components/ui';
 import { t } from '../../i18n/t';
 
 interface CustomerFieldProps {
@@ -9,6 +9,8 @@ interface CustomerFieldProps {
   name: string;
   onPhone: (phone: string) => void;
   onName: (name: string) => void;
+  /** The key that brings the cursor here (the counter's F4), shown after the title. */
+  keyHint?: string;
 }
 
 /**
@@ -16,7 +18,7 @@ interface CustomerFieldProps {
  * customer's name is shown; for a new customer, or one with no name on record, a name field
  * appears. The customer is created or filled in by the server when the bill is saved.
  */
-export function CustomerField({ phone, name, onPhone, onName }: CustomerFieldProps) {
+export function CustomerField({ phone, name, onPhone, onName, keyHint }: CustomerFieldProps) {
   const normalised = normalisePhone(phone);
   const lookup = useCustomerLookup(normalised);
   const typed = phone.trim() !== '';
@@ -25,7 +27,10 @@ export function CustomerField({ phone, name, onPhone, onName }: CustomerFieldPro
 
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-2 font-semibold">{t('billing.customer.title')}</legend>
+      <legend className="mb-2 font-semibold">
+        {t('billing.customer.title')}
+        {keyHint && <KeyHint>{keyHint}</KeyHint>}
+      </legend>
       <TextField
         label={t('billing.customer.phone')}
         hint={typed ? undefined : t('billing.customer.phoneHint')}

@@ -86,6 +86,34 @@ export function summarizePayments(draft: PaymentDraft, totalPaise: number): Paym
   };
 }
 
+/** How the bill is paid, as the F8 payment step offers it: all by one mode, or split. */
+export const PAY_MODES = ['cash', 'upi', 'card', 'split'] as const;
+export type PayMode = (typeof PAY_MODES)[number];
+
+/** The mode after the ↓ (+1) or ↑ (−1) key in the payment step, wrapping around. */
+export function nextPayMode(mode: PayMode, step: 1 | -1): PayMode {
+  const index = PAY_MODES.indexOf(mode);
+  return PAY_MODES[(index + step + PAY_MODES.length) % PAY_MODES.length]!;
+}
+
+/**
+ * The payments for a mode: cash, UPI or card takes the whole total (cash keeps the cash received,
+ * for the change); a split keeps what was typed, for the cashier to fill in.
+ */
+export function draftForPayMode(
+  mode: PayMode,
+  totalPaise: number,
+  current: PaymentDraft,
+): PaymentDraft {
+  if (mode === 'split') return current;
+  const whole = paiseToRupeesText(totalPaise);
+  return {
+    ...EMPTY_PAYMENTS,
+    [mode]: whole,
+    tendered: mode === 'cash' ? current.tendered : '',
+  };
+}
+
 /**
  * The "rest in cash" quick fill: cash becomes whatever UPI and card leave of the total. Unchanged
  * when UPI or card is not an amount, or already covers the total.

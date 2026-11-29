@@ -1,18 +1,18 @@
 import { formatPaise, normalisePhone, type CreateBillInput } from '@ds/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
-import { useMe } from '../../auth/queries';
 import { useCreateBill } from '../../bills/mutations';
+import { ConfirmBar } from '../../components/ConfirmBar';
 import { ItemPicker } from '../../components/ItemPicker';
-import { Button, Card, ErrorAlert, KeyHint, Notice } from '../../components/ui';
+import { Button, ErrorAlert, KeyHint, Notice } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { printReceipt } from '../../print/printReceipt';
 import { BillLinesTable } from './BillLinesTable';
 import { CustomerField } from './CustomerField';
-import { PaymentPanel } from './PaymentPanel';
-import { EMPTY_PAYMENTS, summarizePayments } from './payments';
-import { useBillDraft, type DraftLine } from './useBillDraft';
+import { PaymentStep } from './PaymentStep';
+import { draftForPayMode, EMPTY_PAYMENTS, summarizePayments, type PayMode } from './payments';
+import { keyOfItem, moveSelection, packsOf, useBillDraft, type DraftLine } from './useBillDraft';
 
 /** Item id → packs available, read from an INSUFFICIENT_STOCK refusal's details. */
 function shortagesOf(details: unknown): Map<number, number> {
@@ -26,27 +26,43 @@ function shortagesOf(details: unknown): Map<number, number> {
   return shortages;
 }
 
+/** One key of the strip along the bottom: the key, then what it does. */
+function StripKey({ keyName, children }: { keyName: string; children: ReactNode }) {
+  return (
+    <span className="whitespace-nowrap">
+      <KeyHint>{keyName}</KeyHint> {children}
+    </span>
+  );
+}
+
 /**
- * The billing counter (overview §4.6, §6.5, §7.3): the cursor starts in the scan/search box and
- * goes back there after every item; the lines and the running total are always on screen. The
- * payment panel takes the money, split as the customer likes; Save is enabled only when the
- * payments equal the total; after a save the receipt prints (Task 5.9) and the screen is empty,
- * ready for the next customer.
- * F2 = search, F8 = payment, F9 = save.
+ * The billing counter (overview §4.6, §6.5, §7.3), laid out like a till so it fits one screen: the
+ * scan box and a dense grid of the bill's lines on the left; the total, the customer and the Pay
+ * button fixed on the right; the keys along the bottom. The cursor lives in the scan box. F8 (or
+ * F9) opens the payment step: cash for the whole total to start, ↑ ↓ change how it is paid, Enter
+ * saves and prints. With the scan box empty, + and − change the selected line's quantity, Delete
+ * removes it, ↑ ↓ choose a line, and Esc asks to clear the bill. F2 = scan box, F4 = customer.
  */
 export function BillingPage() {
-  const me = useMe().data;
-  const branch = me?.branches.find((candidate) => candidate.id === me.activeBranchId);
   // Rounding is chosen per bill, unticked at the start of each (D-34)
   const [roundOff, setRoundOff] = useState(false);
   const bill = useBillDraft(roundOff);
   const createBill = useCreateBill();
   const pickerRef = useRef<HTMLInputElement>(null);
-  const paymentRef = useRef<HTMLFieldSetElement>(null);
+  const customerRef = useRef<HTMLDivElement>(null);
+  // Typed amounts: the cash received, and the parts of a split
   const [payments, setPayments] = useState(EMPTY_PAYMENTS);
+  const [payMode, setPayMode] = useState<PayMode>('cash');
+  const [paying, setPaying] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [selected, setSelected] = useState<string | undefined>();
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
-  const [saved, setSaved] = useState<{ billNo: string; changePaise: number | null } | null>(null);
+  const [saved, setSaved] = useState<{
+    id: number;
+    billNo: string;
+    changePaise: number | null;
+  } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
   const [paymentProblem, setPaymentProblem] = useState<string | null>(null);
@@ -56,11 +72,17 @@ export function BillingPage() {
     available: Map<number, number>;
   } | null>(null);
 
+  const lines = bill.draft.lines;
   const totals = bill.summary.totals;
   const totalPaise = bill.summary.ready ? (totals?.totalPaise ?? 0) : 0;
+  // Paid by one mode, the amount always follows the total; a split keeps what was typed
+  const effectivePayments = useMemo(
+    () => (payMode === 'split' ? payments : draftForPayMode(payMode, totalPaise, payments)),
+    [payMode, payments, totalPaise],
+  );
   const paymentSummary = useMemo(
-    () => summarizePayments(payments, totalPaise),
-    [payments, totalPaise],
+    () => summarizePayments(effectivePayments, totalPaise),
+    [effectivePayments, totalPaise],
   );
   const phoneTyped = phone.trim() !== '';
   const customerPhone = normalisePhone(phone);
@@ -69,7 +91,36 @@ export function BillingPage() {
     paymentSummary.ready &&
     (!phoneTyped || customerPhone !== null) &&
     !createBill.isPending;
-  const shortages = shortage?.lines === bill.draft.lines ? shortage.available : undefined;
+  const shortages = shortage?.lines === lines ? shortage.available : undefined;
+  // The selected line, or the last one when the selection is gone (removed, or a new bill)
+  const selectedKey = lines.some((line) => line.key === selected) ? selected : lines.at(-1)?.key;
+  const selectedLine = lines.find((line) => line.key === selectedKey);
+
+  const focusPicker = () => pickerRef.current?.focus();
+
+  const clearBill = () => {
+    bill.reset();
+    setPayments(EMPTY_PAYMENTS);
+    setPayMode('cash');
+    setRoundOff(false);
+    setPhone('');
+    setName('');
+    setSelected(undefined);
+    setConfirmClear(false);
+    setPaying(false);
+  };
+
+  const openPayment = () => {
+    if (!bill.summary.ready) {
+      focusPicker();
+      return;
+    }
+    setConfirmClear(false);
+    setPaying(true);
+  };
+
+  // The scan box gets the cursor once the payment step has closed (see the effect below)
+  const closePayment = () => setPaying(false);
 
   const save = () => {
     if (!canSave) return;
@@ -78,7 +129,7 @@ export function BillingPage() {
     setPrintError(null);
     setPaymentProblem(null);
     setShortage(null);
-    const lines = bill.draft.lines;
+    const savedLines = lines;
     const changePaise = paymentSummary.changePaise;
     const input: CreateBillInput = {
       lines: bill.summary.input,
@@ -90,23 +141,21 @@ export function BillingPage() {
     };
     createBill.mutate(input, {
       onSuccess: (created) => {
-        setSaved({ billNo: created.billNo, changePaise: changePaise || null });
-        bill.reset();
-        setPayments(EMPTY_PAYMENTS);
-        setRoundOff(false);
-        setPhone('');
-        setName('');
-        pickerRef.current?.focus();
+        setSaved({ id: created.id, billNo: created.billNo, changePaise: changePaise || null });
+        clearBill();
+        focusPicker();
         // The bill is saved whatever happens to the print; the cursor comes back after it
         printReceipt(created.id)
           .catch((error: unknown) =>
             setPrintError(t('billing.printFailed', { reason: errorMessage(error) })),
           )
-          .finally(() => pickerRef.current?.focus());
+          .finally(focusPicker);
       },
       onError: (error) => {
         if (error instanceof ApiError && error.code === 'INSUFFICIENT_STOCK') {
-          setShortage({ lines, available: shortagesOf(error.details) });
+          // Back to the bill, where the short lines are marked
+          setShortage({ lines: savedLines, available: shortagesOf(error.details) });
+          closePayment();
         } else if (error instanceof ApiError && error.code === 'PAYMENT_MISMATCH') {
           setPaymentProblem(errorMessage(error));
         } else {
@@ -116,111 +165,175 @@ export function BillingPage() {
     });
   };
 
-  // The counter's keys; the latest save is read through a ref, so the listener is added once
-  const saveRef = useRef(save);
+  const reprint = (id: number) => {
+    setPrintError(null);
+    printReceipt(id)
+      .catch((error: unknown) =>
+        setPrintError(t('billing.printFailed', { reason: errorMessage(error) })),
+      )
+      .finally(focusPicker);
+  };
+
+  /** The keys on the lines, used while the scan box is empty. */
+  const onIdleKey = (key: string): boolean => {
+    if ((key === '+' || key === '-') && selectedLine) {
+      bill.stepQuantity(selectedLine.key, key === '+' ? 1 : -1);
+      return true;
+    }
+    if (key === 'Delete' && selectedLine) {
+      setSelected(moveSelection(lines, selectedLine.key, -1));
+      bill.remove(selectedLine.key);
+      return true;
+    }
+    if (key === 'ArrowUp' || key === 'ArrowDown') {
+      setSelected(moveSelection(lines, selectedKey, key === 'ArrowUp' ? -1 : 1));
+      return true;
+    }
+    if (key === 'Escape' && lines.length > 0) {
+      setConfirmClear(true);
+      return true;
+    }
+    return false;
+  };
+
+  // The counter's keys; the latest handlers are read through a ref, so the listener is added once
+  const keysRef = useRef({ openPayment, save, paying });
   useEffect(() => {
-    saveRef.current = save;
+    keysRef.current = { openPayment, save, paying };
   });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      const keys = keysRef.current;
       if (event.key === 'F2') {
         event.preventDefault();
+        if (keys.paying) setPaying(false);
         pickerRef.current?.focus();
+      } else if (event.key === 'F4' && !keys.paying) {
+        event.preventDefault();
+        customerRef.current?.querySelector('input')?.focus();
       } else if (event.key === 'F8') {
         event.preventDefault();
-        paymentRef.current?.querySelector('input')?.focus();
+        keys.openPayment();
       } else if (event.key === 'F9') {
         event.preventDefault();
-        saveRef.current();
+        if (keys.paying) keys.save();
+        else keys.openPayment();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // At the start, and whenever the payment step closes: the bill is no longer inert by now, so the
+  // scan box can take the cursor (focusing it while the step is still open does nothing)
   useEffect(() => {
-    pickerRef.current?.focus();
-  }, []);
+    if (!paying) pickerRef.current?.focus();
+  }, [paying]);
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <header>
-          <h1 className="text-xl font-semibold">{t('billing.title')}</h1>
-          {branch && (
-            <p className="text-slate-700">
-              {t('billing.branchLine', { branch: `${branch.code} — ${branch.name}` })}
-            </p>
-          )}
-        </header>
-        {saved && (
-          <Notice>
-            {saved.changePaise === null
-              ? t('billing.saved', { billNo: saved.billNo })
-              : t('billing.savedChange', {
-                  billNo: saved.billNo,
-                  change: formatPaise(saved.changePaise),
-                })}
-          </Notice>
-        )}
-        {printError && <ErrorAlert>{printError}</ErrorAlert>}
-        <Card>
-          <ItemPicker
-            keyHint={t('billing.keySearch')}
-            inputRef={pickerRef}
-            label={t('billing.pickerLabel')}
-            onPick={(item) => {
-              bill.add(item);
-              pickerRef.current?.focus();
-            }}
-          />
-        </Card>
-        <Card>
-          {shortages && <ErrorAlert>{t('billing.short')}</ErrorAlert>}
-          <BillLinesTable
-            lines={bill.draft.lines}
-            summaries={bill.summary.lines}
-            shortages={shortages}
-            onQuantity={bill.setQuantity}
-            onDiscount={bill.setDiscount}
-            onRemove={(key) => {
-              bill.remove(key);
-              pickerRef.current?.focus();
-            }}
-          />
-        </Card>
-        <Card>
-          <CustomerField phone={phone} name={name} onPhone={setPhone} onName={setName} />
-        </Card>
-      </div>
-
-      <aside
-        aria-label={t('billing.totalsLabel')}
-        className="flex flex-col gap-4 lg:sticky lg:top-4 lg:w-80"
+    <>
+      <div
+        inert={paying}
+        className="flex flex-col gap-3 lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem]"
       >
-        <Card>
-          <dl className="flex flex-col gap-2">
+        <h1 className="sr-only">{t('billing.title')}</h1>
+
+        <section aria-label={t('billing.linesCaption')} className="flex min-h-0 flex-col gap-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <ItemPicker
+              keyHint={t('billing.keySearch')}
+              inputRef={pickerRef}
+              label={t('billing.pickerLabel')}
+              hint={t('billing.pickerHint')}
+              onIdleKey={onIdleKey}
+              onPick={(item) => {
+                setConfirmClear(false);
+                bill.add(item);
+                // The line the scan landed on: an existing line of the item, or the new last one
+                setSelected(keyOfItem(lines, item.id));
+                focusPicker();
+              }}
+            />
+          </div>
+          {shortages && <ErrorAlert>{t('billing.short')}</ErrorAlert>}
+          <div className="min-h-64 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white">
+            <BillLinesTable
+              lines={lines}
+              summaries={bill.summary.lines}
+              selectedKey={selectedKey}
+              onSelect={setSelected}
+              shortages={shortages}
+              onQuantity={bill.setQuantity}
+              onDiscount={bill.setDiscount}
+              onRemove={(key) => {
+                bill.remove(key);
+                focusPicker();
+              }}
+            />
+          </div>
+          <p
+            aria-label={t('billing.strip.label')}
+            className="flex flex-wrap gap-x-5 gap-y-1 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-700"
+          >
+            <StripKey keyName={t('billing.keySearch')}>{t('billing.strip.search')}</StripKey>
+            <StripKey keyName={t('billing.keyCustomer')}>{t('billing.strip.customer')}</StripKey>
+            <StripKey keyName={t('billing.keyPayment')}>{t('billing.strip.pay')}</StripKey>
+            <StripKey keyName={t('billing.keyClear')}>{t('billing.strip.clear')}</StripKey>
+            <span>{t('billing.strip.lines')}</span>
+          </p>
+        </section>
+
+        <aside
+          aria-label={t('billing.totalsLabel')}
+          className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 lg:min-h-0 lg:overflow-auto"
+        >
+          {saved && (
+            <Notice>
+              {saved.changePaise === null
+                ? t('billing.saved', { billNo: saved.billNo })
+                : t('billing.savedChange', {
+                    billNo: saved.billNo,
+                    change: formatPaise(saved.changePaise),
+                  })}{' '}
+              <button
+                type="button"
+                onClick={() => reprint(saved.id)}
+                className="font-medium text-blue-800 underline underline-offset-2"
+              >
+                {t('billing.reprint')}
+              </button>
+            </Notice>
+          )}
+          {printError && <ErrorAlert>{printError}</ErrorAlert>}
+
+          <div>
+            <p className="text-sm text-slate-600">{t('billing.total')}</p>
+            <p aria-live="polite" className="text-5xl leading-tight font-semibold tabular-nums">
+              {formatPaise(totals?.totalPaise ?? 0)}
+            </p>
+            <p className="text-sm text-slate-600">
+              {t('billing.counts', { lines: lines.length, packs: packsOf(lines) })}
+            </p>
+          </div>
+
+          <dl className="flex flex-col gap-1 border-t border-slate-200 pt-2 text-sm">
             <div className="flex justify-between">
-              <dt>{t('billing.subtotal')}</dt>
-              <dd>{formatPaise(totals?.subtotalPaise ?? 0)}</dd>
+              <dt className="text-slate-600">{t('billing.subtotal')}</dt>
+              <dd className="tabular-nums">{formatPaise(totals?.subtotalPaise ?? 0)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt>{t('billing.discount')}</dt>
-              <dd>−{formatPaise(totals?.discountPaise ?? 0)}</dd>
+              <dt className="text-slate-600">{t('billing.discount')}</dt>
+              <dd className="tabular-nums">−{formatPaise(totals?.discountPaise ?? 0)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt>{t('billing.roundOff')}</dt>
-              <dd>
+              <dt className="text-slate-600">{t('billing.roundOff')}</dt>
+              <dd className="tabular-nums">
                 {(totals?.roundOffPaise ?? 0) >= 0 ? '+' : '−'}
                 {formatPaise(Math.abs(totals?.roundOffPaise ?? 0))}
               </dd>
             </div>
-            <div className="mt-2 flex justify-between border-t border-slate-300 pt-2 text-2xl font-semibold">
-              <dt>{t('billing.total')}</dt>
-              <dd aria-live="polite">{formatPaise(totals?.totalPaise ?? 0)}</dd>
-            </div>
           </dl>
-          <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3">
+          <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm">
             <input
               type="checkbox"
               checked={roundOff}
@@ -229,36 +342,68 @@ export function BillingPage() {
             />
             <span>{t('billing.roundOffToggle')}</span>
           </label>
-          <p className="mt-3 text-sm text-slate-600">
-            {t('billing.lineCount', { count: bill.draft.lines.length })}
-          </p>
-        </Card>
-        <Card>
-          <PaymentPanel
-            panelRef={paymentRef}
-            draft={payments}
-            summary={paymentSummary}
-            totalPaise={totalPaise}
-            onChange={setPayments}
-            problem={paymentProblem}
-          />
-          <div className="mt-4 flex flex-col gap-2">
-            {saveError && <ErrorAlert>{saveError}</ErrorAlert>}
+
+          <div ref={customerRef} className="border-t border-slate-200 pt-2">
+            <CustomerField
+              phone={phone}
+              name={name}
+              onPhone={setPhone}
+              onName={setName}
+              keyHint={t('billing.keyCustomer')}
+            />
+          </div>
+
+          {confirmClear && (
+            <ConfirmBar
+              message={t('billing.clear.message', { count: lines.length })}
+              confirmLabel={t('billing.clear.confirm')}
+              onConfirm={() => {
+                clearBill();
+                focusPicker();
+              }}
+              onCancel={() => {
+                setConfirmClear(false);
+                focusPicker();
+              }}
+            />
+          )}
+
+          <div className="mt-auto flex flex-col gap-1 pt-2">
             <Button
-              disabled={!canSave}
-              onClick={save}
-              aria-keyshortcuts={t('billing.keySave')}
-              title={t('billing.keySaveTitle')}
+              disabled={!bill.summary.ready || createBill.isPending}
+              onClick={openPayment}
+              aria-keyshortcuts={t('billing.keyPayment')}
+              className="h-14 text-xl"
             >
-              {createBill.isPending ? t('billing.saving') : t('billing.save')}
-              <KeyHint onPrimary>{t('billing.keySave')}</KeyHint>
+              {t('billing.pay.open')}
+              <KeyHint onPrimary>{t('billing.keyPayment')}</KeyHint>
             </Button>
-            {!canSave && !createBill.isPending && (
-              <p className="text-sm text-slate-600">{t('billing.saveHint')}</p>
+            {!bill.summary.ready && (
+              <p className="text-sm text-slate-600">{t('billing.payHint')}</p>
             )}
           </div>
-        </Card>
-      </aside>
-    </div>
+        </aside>
+      </div>
+
+      {paying && (
+        <PaymentStep
+          mode={payMode}
+          onMode={setPayMode}
+          totalPaise={totalPaise}
+          draft={effectivePayments}
+          summary={paymentSummary}
+          onChange={setPayments}
+          problem={
+            paymentProblem ??
+            (phoneTyped && customerPhone === null ? t('billing.customer.fixPhone') : null)
+          }
+          saveError={saveError}
+          canSave={canSave}
+          saving={createBill.isPending}
+          onSave={save}
+          onClose={closePayment}
+        />
+      )}
+    </>
   );
 }

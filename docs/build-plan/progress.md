@@ -426,3 +426,13 @@ Tasks 7.4–7.6 wait for PD-03, so the user asked to run the gate on Tasks 7.1�
   - **Branch scope (7.2):** the receipt loading another branch's bill.
   - **Volume seed (7.3):** the production refusal; the empty-database refusal.
 - Afterwards the copy matched HEAD again, the real tree was clean, and the copy was deleted (junctions first).
+
+**Billing screen redesign (2026-11-29), at the user's request ("the billing page UI/UX is not good"), from a mockup they approved:** front end only; no rule, API or database change.
+- **Layout:** a till that fits one screen from 1366×768 up. The shell goes full width with a one-line header on `/billing` only. A dense line grid on the left; the total, counts, rounding box, customer and Pay fixed on the right; a key strip at the bottom.
+- **Payment step (F8):** cash for the whole total to start; ↑ ↓ switch cash / UPI / card / split; the cash received shows the change; Enter or F9 saves and prints; Esc goes back. A cash bill is now F8, the amount, Enter.
+- **Line keys (scan box empty):** + / − change the selected line's quantity, Delete removes it, ↑ ↓ choose a line, Esc asks before clearing. F4 jumps to the customer.
+- **Deviations from the mockup:** "Reprint receipt" is a button on the saved notice, not F10 (Chrome uses F10 for its menu). Modes switch with ↑ ↓, not 1–4 (the digits type the cash amount).
+- **Tests:** 11 new (pay-mode drafts and cycling; quantity steps, including held-down keys; line selection; pack counts). Frontend types, lint, `check:i18n` and 310 frontend tests run and pass.
+- **Checked in the browser** on the dev app at 1366×768, 1920×1080 and 900 px wide, by keyboard: no page scroll on large screens; items added by name; selection; + / − / Delete; F8, ↑ ↓ modes, change; Esc and focus back to the scan box; Esc-to-clear with Cancel focused; F4.
+- **Found and fixed during that check:** + / − read the quantity of the last render, so a held key could drop presses (now a reducer action); and the scan box lost the cursor after Esc from the payment step (it is now focused once the bill is no longer inert).
+- **Not checked:** no bill was saved (that would write to the dev database), so printing after the new step was not re-run. The browser tool sends empty key values for + and −, so they were checked with dispatched key events.
