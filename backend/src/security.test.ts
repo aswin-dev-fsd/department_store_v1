@@ -134,7 +134,9 @@ describe('permission checks', () => {
   });
 
   it('never checks a permission twice on one route (a sign of a mis-mounted router)', () => {
-    const doubled = ROUTES.filter((r) => r.handlers.filter((h) => permissionCheckedBy(h)).length > 1);
+    const doubled = ROUTES.filter(
+      (r) => r.handlers.filter((h) => permissionCheckedBy(h)).length > 1,
+    );
     expect(doubled.map((r) => r.key)).toEqual([]);
   });
 });

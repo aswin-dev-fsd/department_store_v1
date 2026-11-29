@@ -83,7 +83,9 @@ describe('request log', () => {
     const { app, lines } = appWithLogCapture();
     await cashierWithPassword();
     const agent = request.agent(app);
-    const ok = await agent.post('/api/v1/auth/login').send({ username: 'ravi', password: PASSWORD });
+    const ok = await agent
+      .post('/api/v1/auth/login')
+      .send({ username: 'ravi', password: PASSWORD });
     expect(ok.status).toBe(200);
     const cookie = (ok.headers['set-cookie'] as unknown as string[]).find((c) =>
       c.startsWith('ds_session='),
@@ -121,8 +123,8 @@ describe('request log', () => {
   it('keeps health checks out of the log', async () => {
     const { app, lines } = appWithLogCapture();
     await request(app).get('/api/v1/health/live');
-    expect(lines.filter((l) => String((l.req as { url?: string })?.url).includes('health'))).toEqual(
-      [],
-    );
+    expect(
+      lines.filter((l) => String((l.req as { url?: string })?.url).includes('health')),
+    ).toEqual([]);
   });
 });

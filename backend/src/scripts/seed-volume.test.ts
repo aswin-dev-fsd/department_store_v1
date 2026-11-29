@@ -65,7 +65,12 @@ describe('seedVolume', () => {
     );
     expect(lastWrong).toEqual([]);
     // A sale per line, a sale_cancel per line of a cancelled bill
-    const [counts] = await rows<{ lines: number; sales: number; cancels: number; cancelledLines: number }>(
+    const [counts] = await rows<{
+      lines: number;
+      sales: number;
+      cancels: number;
+      cancelledLines: number;
+    }>(
       `select (select count(*)::int from bill_lines) as lines,
               (select count(*)::int from stock_movements where type = 'sale') as sales,
               (select count(*)::int from stock_movements where type = 'sale_cancel') as cancels,
@@ -163,7 +168,9 @@ describe('seedVolume', () => {
       ['vcash3', 'cashier'],
     ]);
     expect(await verifyPassword(VOLUME_PASSWORD, users[0]!.password_hash)).toBe(true);
-    const mapped = await rows('select 1 from user_branches where branch_id = $1', [result.branchId]);
+    const mapped = await rows('select 1 from user_branches where branch_id = $1', [
+      result.branchId,
+    ]);
     expect(mapped).toHaveLength(3);
   });
 

@@ -47,7 +47,9 @@ async function main(): Promise<number> {
     out(`  ${result.bills} bills from ${result.firstDate} to ${result.lastDate}`);
     out(`  ${result.billLines} bill lines, ${result.movements} stock movements`);
     out();
-    out(`  Logins (throwaway data only): vadmin, vcash1, vcash2, vcash3 - password ${VOLUME_PASSWORD}`);
+    out(
+      `  Logins (throwaway data only): vadmin, vcash1, vcash2, vcash3 - password ${VOLUME_PASSWORD}`,
+    );
     out();
     return 0;
   } catch (error) {
