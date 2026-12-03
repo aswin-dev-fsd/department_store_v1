@@ -610,6 +610,10 @@ export const en = {
     'The customer mobile number is not complete: fix it, or clear it for a walk-in customer.',
   'billing.saving': 'Saving…',
   'billing.saved': 'Bill {billNo} saved.',
+  'billing.keyReused':
+    'Bill {billNo} was already saved before the connection dropped; changes made after that were not saved. Check it in Bills and cancel it if it is wrong. Saving again saves this screen as a new bill.',
+  'billing.keyReusedNoNumber':
+    'This bill was already saved before the connection dropped; changes made after that were not saved. Check it in Bills and cancel it if it is wrong. Saving again saves this screen as a new bill.',
   'billing.printFailed':
     'The bill is saved, but the receipt did not print: {reason} Use Reprint receipt.',
   'bills.title': 'Bills',
@@ -707,6 +711,8 @@ export const en = {
   'error.EMPTY_PURCHASE': 'Add at least one line before posting.',
   'error.PAYMENT_MISMATCH': 'The payments do not add up to the bill total. Check the amounts.',
   'error.INSUFFICIENT_STOCK': 'Not enough stock for this. Some of it has already been sold.',
+  'error.IDEMPOTENCY_KEY_REUSED':
+    'This bill was already saved before the connection dropped. Check it in Bills.',
 } as const;
 
 export type MessageKey = keyof typeof en;

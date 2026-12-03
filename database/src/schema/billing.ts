@@ -14,6 +14,7 @@ import {
   primaryKey,
   text,
   unique,
+  uuid,
 } from 'drizzle-orm/pg-core';
 import { branches, users } from './access.js';
 import { items } from './catalog.js';
@@ -62,10 +63,16 @@ export const bills = pgTable(
     cancelledBy: ref('cancelled_by').references(() => users.id, { onDelete: 'restrict' }),
     cancelledAt: timestamptz('cancelled_at'),
     cancelReason: text('cancel_reason'),
+    // The counter's key for the draft (D-35): the same key again answers this bill. Empty for
+    // bills saved without one; unique, so two saves of one draft cannot both commit
+    idempotencyKey: uuid('idempotency_key'),
+    // SHA-256 of what was sent with the key, so a different bill under the same key is refused
+    requestHash: text('request_hash'),
     createdAt: createdAt(),
   },
   (t) => [
     unique('bills_bill_no_key').on(t.billNo),
+    unique('bills_idempotency_key_key').on(t.idempotencyKey),
     unique('bills_branch_fy_seq_key').on(t.branchId, t.fy, t.seq),
     index('bills_branch_date_idx').on(t.branchId, t.billDate),
     index('bills_cashier_date_idx').on(t.cashierId, t.billDate),

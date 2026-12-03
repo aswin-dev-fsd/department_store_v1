@@ -32,7 +32,7 @@ function seed(key: readonly unknown[]) {
 }
 
 describe('createBillOptions', () => {
-  it('POSTs the ids, quantities, discounts and payments, and refreshes bills, stock and items', async () => {
+  it('POSTs the ids, quantities, discounts, payments and the draft’s key, and refreshes bills, stock and items', async () => {
     const billsStale = seed(billKeys.customer('9876543210'));
     const stockStale = seed(stockKeys.list({ branchId: null, categoryId: null }, 0));
     const itemsStale = seed(catalogKeys.itemList(DEFAULT_ITEM_FILTERS, 0));
@@ -41,6 +41,7 @@ describe('createBillOptions', () => {
       lines: [{ itemId: 1, quantity: 2, discountPaise: 0 }],
       payments: [{ mode: 'cash' as const, amountPaise: 29100 }],
       customer: { phone: '9876543210', name: 'Kavya' },
+      idempotencyKey: '3f2c8a1e-5b7d-4c9a-8e21-6d4f0b9a7c35',
     };
     const observer = new MutationObserver(client, createBillOptions(client) as never);
     await observer.mutate(input as never);

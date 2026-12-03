@@ -64,6 +64,34 @@ export async function insertBill(db: DbOrTx, values: NewBillRow): Promise<BillRo
   return row!;
 }
 
+/** The bill saved under an idempotency key, of whichever branch (D-35). */
+export type KeyedBillRow = Pick<
+  BillRow,
+  'id' | 'branchId' | 'cashierId' | 'billNo' | 'requestHash'
+>;
+
+/**
+ * The bill saved under this idempotency key, if any. Keys are unique across branches, so this
+ * looks in every branch; the service answers another branch's bill as a refusal, never its data.
+ */
+export async function findBillByIdempotencyKey(
+  db: DbOrTx,
+  key: string,
+): Promise<KeyedBillRow | undefined> {
+  const [row] = await db
+    .select({
+      id: bills.id,
+      branchId: bills.branchId,
+      cashierId: bills.cashierId,
+      billNo: bills.billNo,
+      requestHash: bills.requestHash,
+    })
+    .from(bills)
+    .where(eq(bills.idempotencyKey, key))
+    .limit(1);
+  return row;
+}
+
 /** Insert a bill's lines, in the order given. */
 export async function insertLines(db: DbOrTx, rows: NewBillLineRow[]): Promise<void> {
   await db.insert(billLines).values(rows);

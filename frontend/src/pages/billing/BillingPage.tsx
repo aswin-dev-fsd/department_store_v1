@@ -10,6 +10,7 @@ import { t } from '../../i18n/t';
 import { printReceipt } from '../../print/printReceipt';
 import { BillLinesTable } from './BillLinesTable';
 import { CustomerField } from './CustomerField';
+import { keepsKey, keyReusedMessage, newIdempotencyKey } from './idempotencyKey';
 import { PaymentStep } from './PaymentStep';
 import { draftForPayMode, EMPTY_PAYMENTS, summarizePayments, type PayMode } from './payments';
 import { keyOfItem, moveSelection, packsOf, useBillDraft, type DraftLine } from './useBillDraft';
@@ -66,6 +67,8 @@ export function BillingPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
   const [paymentProblem, setPaymentProblem] = useState<string | null>(null);
+  // One key per draft, sent with every save of it, so a retry cannot make a second bill (D-35)
+  const [idempotencyKey, setIdempotencyKey] = useState(() => newIdempotencyKey());
   // The short lines of the last refused save; shown only until the lines change
   const [shortage, setShortage] = useState<{
     lines: DraftLine[];
@@ -108,6 +111,8 @@ export function BillingPage() {
     setSelected(undefined);
     setConfirmClear(false);
     setPaying(false);
+    // A new draft, saved or cleared away: the next bill gets its own key (D-35)
+    setIdempotencyKey(newIdempotencyKey());
   };
 
   const openPayment = () => {
@@ -135,6 +140,7 @@ export function BillingPage() {
       lines: bill.summary.input,
       payments: paymentSummary.input,
       roundOff,
+      idempotencyKey,
       ...(customerPhone !== null && {
         customer: { phone: customerPhone, ...(name.trim() !== '' && { name: name.trim() }) },
       }),
@@ -142,6 +148,7 @@ export function BillingPage() {
     createBill.mutate(input, {
       onSuccess: (created) => {
         setSaved({ id: created.id, billNo: created.billNo, changePaise: changePaise || null });
+        // The next bill is a new draft with a new key (clearBill)
         clearBill();
         focusPicker();
         // The bill is saved whatever happens to the print; the cursor comes back after it
@@ -152,7 +159,11 @@ export function BillingPage() {
           .finally(focusPicker);
       },
       onError: (error) => {
-        if (error instanceof ApiError && error.code === 'INSUFFICIENT_STOCK') {
+        // A lost reply keeps the key, so Save again is a retry; a key already spent is replaced
+        if (!keepsKey(error)) setIdempotencyKey(newIdempotencyKey());
+        if (error instanceof ApiError && error.code === 'IDEMPOTENCY_KEY_REUSED') {
+          setSaveError(keyReusedMessage(error));
+        } else if (error instanceof ApiError && error.code === 'INSUFFICIENT_STOCK') {
           // Back to the bill, where the short lines are marked
           setShortage({ lines: savedLines, available: shortagesOf(error.details) });
           closePayment();

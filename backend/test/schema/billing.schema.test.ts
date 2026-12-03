@@ -214,6 +214,37 @@ describe('bills', () => {
     await insertBill(other, cashier, { seq: 1, fy: '26-27', billNo: 'CBE/26-27/000001' });
   });
 
+  it('leaves the idempotency key and request hash empty when none is given (D-35)', async () => {
+    const { branch, cashier } = await setup();
+    const id = await insertBill(branch, cashier);
+    const { rows } = await pool.query(
+      `select idempotency_key, request_hash from bills where id = $1`,
+      [id],
+    );
+    expect(rows[0]).toEqual({ idempotency_key: null, request_hash: null });
+  });
+
+  it('refuses an idempotency key used before, in any branch and letter case, but allows many empty ones (D-35)', async () => {
+    const { branch, cashier } = await setup();
+    const other = await insertBranch('CBE');
+    const key = '3f2c8a1e-5b7d-4c9a-8e21-6d4f0b9a7c35';
+    const setKey = (id: number, value: string) =>
+      pool.query(`update bills set idempotency_key = $2, request_hash = 'h' where id = $1`, [
+        id,
+        value,
+      ]);
+    await setKey(await insertBill(branch, cashier, { seq: 1 }), key);
+    await insertBill(branch, cashier, { seq: 2 });
+    await insertBill(branch, cashier, { seq: 3 });
+
+    const elsewhere = await insertBill(other, cashier, { seq: 1, billNo: 'CBE/26-27/000001' });
+    await expect(setKey(elsewhere, key.toUpperCase())).rejects.toMatchObject({
+      code: UNIQUE_VIOLATION,
+      constraint: 'bills_idempotency_key_key',
+    });
+    await expect(setKey(elsewhere, 'not-a-uuid')).rejects.toMatchObject({ code: '22P02' });
+  });
+
   it('keeps a cancelled bill under its number (status cancelled)', async () => {
     const { branch, cashier } = await setup();
     await insertBill(branch, cashier, { status: 'cancelled' });
