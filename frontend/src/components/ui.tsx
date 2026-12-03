@@ -76,12 +76,12 @@ export function TextField({ label, error, hint, className = '', ...input }: Text
   return (
     <FieldFrame label={label} error={error} hint={hint}>
       {(control) => (
-        // Grey while read-only (e.g. during a request); a <select> counts as read-only to CSS, so
-        // only text boxes carry this
+        // Grey while read-only (e.g. during a request). A <select> and a file box count as read-only
+        // to CSS, so only typed text boxes carry this
         <input
           {...input}
           {...control}
-          className={`h-11 read-only:bg-slate-100 ${control.className} ${className}`}
+          className={`h-11 ${input.type === 'file' ? '' : 'read-only:bg-slate-100'} ${control.className} ${className}`}
         />
       )}
     </FieldFrame>

@@ -2,8 +2,9 @@ import { updateUserSchema, type UserSummary } from '@ds/shared';
 import { useState, type FormEvent } from 'react';
 import { useResetPassword, useUpdateUser } from '../../admin/mutations';
 import { ConfirmBar } from '../../components/ConfirmBar';
+import { PanelRow, rowButton, td, tr } from '../../components/page';
 import { StatusBadge } from '../../components/StatusBadge';
-import { Button, Card, ErrorAlert, TextField } from '../../components/ui';
+import { Button, ErrorAlert, TextField } from '../../components/ui';
 import { describeFailure, validateForm, type FieldErrors } from '../../forms/fieldErrors';
 import { t } from '../../i18n/t';
 import { UserBranchesPanel } from './UserBranchesPanel';
@@ -33,7 +34,7 @@ function UserNameForm({ user, onClose }: { user: UserSummary; onClose: () => voi
   const fieldErrors = { ...failure.fields, ...errors };
 
   return (
-    <form onSubmit={submit} noValidate className="mt-4 flex max-w-xl flex-col gap-3">
+    <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-3">
       {failure.message && <ErrorAlert>{failure.message}</ErrorAlert>}
       <TextField
         label={t('users.fullName')}
@@ -65,7 +66,12 @@ interface UserCardProps {
   onSecret: (title: string, password: string) => void;
 }
 
-/** One user: details, and the actions on them. */
+const COLUMNS = 5;
+
+/**
+ * One user as a table row: name and username, role, branches, status, and the actions on them;
+ * each action opens in a full-width row beneath.
+ */
 export function UserCard({ user, isSelf, onSecret }: UserCardProps) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const status = useUpdateUser();
@@ -102,88 +108,127 @@ export function UserCard({ user, isSelf, onSecret }: UserCardProps) {
     .join(', ');
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{user.fullName}</h2>
-          <p className="font-mono text-sm text-slate-600">{user.username}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {isSelf && <StatusBadge tone="grey">{t('badge.you')}</StatusBadge>}
-          <StatusBadge tone="grey">{t(`role.${user.role}`)}</StatusBadge>
-          <StatusBadge tone={user.isActive ? 'green' : 'grey'}>
-            {user.isActive ? t('badge.active') : t('badge.inactive')}
-          </StatusBadge>
-          {user.mustChangePassword && (
-            <StatusBadge tone="amber">{t('badge.mustChangePassword')}</StatusBadge>
-          )}
-        </div>
-      </div>
-
-      {user.role === 'cashier' && (
-        <p className="mt-2 text-sm text-slate-700">
-          {user.branches.length > 0 ? (
-            t('users.branchesLine', { branches: branchNames })
+    <>
+      <tr className={tr}>
+        <td className={td}>
+          <p className="leading-snug font-medium">{user.fullName}</p>
+          <p className="font-mono text-xs text-slate-600">{user.username}</p>
+        </td>
+        <td className={td}>{t(`role.${user.role}`)}</td>
+        <td className={td}>
+          {user.role !== 'cashier' ? (
+            '—'
+          ) : user.branches.length > 0 ? (
+            branchNames
           ) : (
             <StatusBadge tone="amber">{t('badge.noBranch')}</StatusBadge>
           )}
-        </p>
-      )}
+        </td>
+        <td className={td}>
+          <span className="flex flex-wrap gap-2">
+            {isSelf && <StatusBadge tone="grey">{t('badge.you')}</StatusBadge>}
+            <StatusBadge tone={user.isActive ? 'green' : 'grey'}>
+              {user.isActive ? t('badge.active') : t('badge.inactive')}
+            </StatusBadge>
+            {user.mustChangePassword && (
+              <StatusBadge tone="amber">{t('badge.mustChangePassword')}</StatusBadge>
+            )}
+          </span>
+        </td>
+        <td className={`${td} text-right`}>
+          <span className="inline-flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              className={rowButton}
+              aria-label={t('users.editNamed', { name: user.fullName })}
+              onClick={() => open(panel === 'name' ? null : 'name')}
+            >
+              {t('users.edit')}
+            </button>
+            {user.role === 'cashier' && (
+              <button
+                type="button"
+                className={rowButton}
+                aria-label={t('users.branchesNamed', { name: user.fullName })}
+                onClick={() => open(panel === 'branches' ? null : 'branches')}
+              >
+                {t('users.branches')}
+              </button>
+            )}
+            {!isSelf && (
+              <button
+                type="button"
+                className={rowButton}
+                aria-label={t('users.resetNamed', { name: user.fullName })}
+                onClick={() => open('reset')}
+              >
+                {t('users.reset')}
+              </button>
+            )}
+            {!isSelf &&
+              (user.isActive ? (
+                <button
+                  type="button"
+                  className={rowButton}
+                  aria-label={t('users.deactivateNamed', { name: user.fullName })}
+                  onClick={() => open('deactivate')}
+                >
+                  {t('users.deactivate')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={rowButton}
+                  aria-label={t('users.reactivateNamed', { name: user.fullName })}
+                  disabled={status.isPending}
+                  onClick={() => setActive(true)}
+                >
+                  {t('users.reactivate')}
+                </button>
+              ))}
+          </span>
+        </td>
+      </tr>
 
       {failure.message && panel !== 'reset' && panel !== 'deactivate' && (
-        <div className="mt-3">
+        <PanelRow columns={COLUMNS}>
           <ErrorAlert>{failure.message}</ErrorAlert>
-        </div>
+        </PanelRow>
       )}
-
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button variant="secondary" onClick={() => open('name')}>
-          {t('users.edit')}
-        </Button>
-        {user.role === 'cashier' && (
-          <Button variant="secondary" onClick={() => open('branches')}>
-            {t('users.branches')}
-          </Button>
-        )}
-        {!isSelf && (
-          <Button variant="secondary" onClick={() => open('reset')}>
-            {t('users.reset')}
-          </Button>
-        )}
-        {!isSelf &&
-          (user.isActive ? (
-            <Button variant="secondary" onClick={() => open('deactivate')}>
-              {t('users.deactivate')}
-            </Button>
-          ) : (
-            <Button variant="secondary" disabled={status.isPending} onClick={() => setActive(true)}>
-              {t('users.reactivate')}
-            </Button>
-          ))}
-      </div>
-
-      {panel === 'name' && <UserNameForm user={user} onClose={() => open(null)} />}
-      {panel === 'branches' && <UserBranchesPanel user={user} onClose={() => open(null)} />}
+      {panel === 'name' && (
+        <PanelRow columns={COLUMNS}>
+          <UserNameForm user={user} onClose={() => open(null)} />
+        </PanelRow>
+      )}
+      {panel === 'branches' && (
+        <PanelRow columns={COLUMNS}>
+          <UserBranchesPanel user={user} onClose={() => open(null)} />
+        </PanelRow>
+      )}
       {panel === 'reset' && (
-        <ConfirmBar
-          message={t('users.resetConfirm', { name: user.fullName })}
-          confirmLabel={t('users.resetYes')}
-          busy={passwordReset.isPending}
-          error={failure.message}
-          onConfirm={resetPassword}
-          onCancel={() => open(null)}
-        />
+        <PanelRow columns={COLUMNS}>
+          <ConfirmBar
+            message={t('users.resetConfirm', { name: user.fullName })}
+            confirmLabel={t('users.resetYes')}
+            busy={passwordReset.isPending}
+            error={failure.message}
+            onConfirm={resetPassword}
+            onCancel={() => open(null)}
+          />
+        </PanelRow>
       )}
       {panel === 'deactivate' && (
-        <ConfirmBar
-          message={t('users.deactivateConfirm', { name: user.fullName })}
-          confirmLabel={t('users.deactivateYes')}
-          busy={status.isPending}
-          error={failure.message}
-          onConfirm={() => setActive(false)}
-          onCancel={() => open(null)}
-        />
+        <PanelRow columns={COLUMNS}>
+          <ConfirmBar
+            message={t('users.deactivateConfirm', { name: user.fullName })}
+            confirmLabel={t('users.deactivateYes')}
+            busy={status.isPending}
+            error={failure.message}
+            onConfirm={() => setActive(false)}
+            onCancel={() => open(null)}
+          />
+        </PanelRow>
       )}
-    </Card>
+    </>
   );
 }

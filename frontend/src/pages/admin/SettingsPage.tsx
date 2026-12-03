@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { settingsToForm, type SettingsFormValues } from '../../admin/forms';
 import { useUpdateSettings } from '../../admin/mutations';
 import { useSettings } from '../../admin/queries';
+import { NarrowPage, PageHeader } from '../../components/page';
 import { QueryProblem } from '../../components/QueryProblem';
 import { Button, Card, ErrorAlert, Notice, TextField } from '../../components/ui';
 import { describeFailure, validateForm, type FieldErrors } from '../../forms/fieldErrors';
@@ -87,11 +88,8 @@ export function SettingsPage() {
   const update = useUpdateSettings();
 
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-xl font-semibold">{t('settings.title')}</h1>
-        <p className="text-slate-700">{t('settings.intro')}</p>
-      </header>
+    <NarrowPage>
+      <PageHeader title={t('settings.title')} intro={t('settings.intro')} />
       {settings.isPending ? (
         <p role="status">{t('common.loading')}</p>
       ) : settings.isError ? (
@@ -105,6 +103,6 @@ export function SettingsPage() {
           />
         </Card>
       )}
-    </div>
+    </NarrowPage>
   );
 }

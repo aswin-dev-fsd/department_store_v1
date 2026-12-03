@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useUsers } from '../../admin/queries';
 import { useMe } from '../../auth/queries';
+import { PageHeader, tableBase, TableFrame, tableHead, th } from '../../components/page';
 import { Pager } from '../../components/Pager';
 import { QueryProblem } from '../../components/QueryProblem';
 import { TemporaryPassword } from '../../components/TemporaryPassword';
@@ -32,16 +33,16 @@ export function UsersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-2xl">
-          <h1 className="text-xl font-semibold">{t('users.title')}</h1>
-          <p className="text-slate-700">{t('users.intro')}</p>
-        </div>
-        <Button disabled={creating} onClick={() => setCreating(true)}>
-          {t('users.new')}
-        </Button>
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t('users.title')}
+        intro={t('users.intro')}
+        actions={
+          <Button disabled={creating} onClick={() => setCreating(true)}>
+            {t('users.new')}
+          </Button>
+        }
+      />
 
       {secrets.map((secret) => (
         <TemporaryPassword
@@ -74,13 +75,40 @@ export function UsersPage() {
           {users.data.items.length === 0 ? (
             <p className="text-slate-700">{t('users.empty')}</p>
           ) : (
-            <ul className="flex flex-col gap-4">
-              {users.data.items.map((user) => (
-                <li key={user.id}>
-                  <UserCard user={user} isSelf={user.id === me?.user.id} onSecret={showSecret} />
-                </li>
-              ))}
-            </ul>
+            <TableFrame>
+              <table className={tableBase}>
+                <caption className="sr-only">{t('users.title')}</caption>
+                <thead className={tableHead}>
+                  <tr>
+                    <th scope="col" className={th}>
+                      {t('users.col.name')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('users.col.role')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('users.col.branches')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('items.col.status')}
+                    </th>
+                    <th scope="col" className={th}>
+                      <span className="sr-only">{t('billing.col.actions')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.data.items.map((user) => (
+                    <UserCard
+                      key={user.id}
+                      user={user}
+                      isSelf={user.id === me?.user.id}
+                      onSecret={showSecret}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </TableFrame>
           )}
           <Pager page={users.data} busy={users.isPlaceholderData} onOffsetChange={setOffset} />
         </>
