@@ -574,8 +574,7 @@ export const en = {
   'billing.printFailed':
     'The bill is saved, but the receipt did not print: {reason} Use Reprint receipt.',
   'bills.title': 'Bills',
-  'bills.intro':
-    "Find a saved bill by its number, the date, or the customer's mobile number. Open it to reprint the receipt or cancel it.",
+  'bills.intro': 'Open a bill to reprint its receipt or cancel it.',
   'bills.billNoSearch': 'Bill number (or part of it)',
   'bills.phoneSearch': 'Customer mobile number',
   'bills.phoneFormat':
@@ -588,6 +587,12 @@ export const en = {
   'bills.status.cancelled': 'Cancelled',
   'bills.empty': 'No bills to show.',
   'bills.open': 'Open',
+  'bills.openNamed': 'Open bill {billNo}',
+  'bills.col.billNo': 'Bill no.',
+  'bills.col.when': 'Date and time',
+  'bills.col.cashier': 'Cashier',
+  'bills.col.customer': 'Customer',
+  'bills.col.status': 'Status',
   'bills.customerLine': 'Customer: {customer}',
   'bills.walkIn': 'Walk-in customer',
   'bills.billTitle': 'Bill {billNo}',

@@ -3,45 +3,31 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DEFAULT_BILL_FILTERS, type BillFilters } from '../../bills/paths';
 import { useBills } from '../../bills/queries';
+import {
+  FilterRow,
+  numeric,
+  PageHeader,
+  tableBase,
+  TableFrame,
+  tableHead,
+  td,
+  th,
+  tr,
+} from '../../components/page';
 import { Pager } from '../../components/Pager';
 import { QueryProblem } from '../../components/QueryProblem';
 import { SearchBox } from '../../components/SearchBox';
-import { Card, ErrorAlert, SelectField, TextField } from '../../components/ui';
+import { ErrorAlert, SelectField, TextField } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { formatDateTime } from '../../lib/dates';
 import { BillStatusBadge } from './BillStatusBadge';
 
-const linkButton =
-  'inline-flex h-11 items-center justify-center rounded-md border border-slate-400 bg-white px-4 text-base font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
-
-/** One bill in the list: its number, when, who, the customer, the total and the status. */
-function BillRow({ bill }: { bill: BillSummary }) {
-  return (
-    <Card className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 className="text-lg font-semibold">{bill.billNo}</h2>
-        <p className="text-slate-700">
-          {formatDateTime(bill.createdAt)} · {bill.cashier.fullName}
-        </p>
-        <p className="text-sm text-slate-600">
-          {bill.customer
-            ? t('bills.customerLine', {
-                customer: bill.customer.name
-                  ? `${bill.customer.name} (${bill.customer.phone})`
-                  : bill.customer.phone,
-              })
-            : t('bills.walkIn')}{' '}
-          · {formatPaise(bill.totalPaise)}
-        </p>
-      </div>
-      <div className="flex items-center gap-3">
-        <BillStatusBadge status={bill.status} />
-        <Link to={`/bills/${bill.id}`} className={linkButton}>
-          {t('bills.open')}
-        </Link>
-      </div>
-    </Card>
-  );
+/** The customer as the list shows it: name and phone, the phone alone, or "walk-in". */
+function customerText(bill: BillSummary): string {
+  if (!bill.customer) return t('bills.walkIn');
+  return bill.customer.name
+    ? `${bill.customer.name} (${bill.customer.phone})`
+    : bill.customer.phone;
 }
 
 /** Bills: the branch's saved bills, newest first, found by number, date, phone or status. */
@@ -58,58 +44,55 @@ export function BillsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="max-w-2xl">
-        <h1 className="text-xl font-semibold">{t('bills.title')}</h1>
-        <p className="text-slate-700">{t('bills.intro')}</p>
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader title={t('bills.title')} intro={t('bills.intro')} />
 
-      <Card className="flex flex-col gap-4">
-        <div className="grid gap-4 md:grid-cols-2">
+      <FilterRow>
+        <div className="min-w-72 flex-1">
           <SearchBox
             label={t('bills.billNoSearch')}
             applied={filters.billNo}
             onSearch={(billNo) => applyFilters({ billNo })}
           />
+        </div>
+        <div className="min-w-72 flex-1">
           <SearchBox
             label={t('bills.phoneSearch')}
             applied={filters.phone}
             onSearch={(phone) => applyFilters({ phone })}
           />
         </div>
-        {badPhone && <ErrorAlert>{t('bills.phoneFormat')}</ErrorAlert>}
-        <div className="grid gap-4 sm:grid-cols-3">
-          <TextField
-            label={t('bills.from')}
-            name="from"
-            type="date"
-            value={filters.from}
-            onChange={(event) => applyFilters({ from: event.target.value })}
-          />
-          <TextField
-            label={t('bills.to')}
-            name="to"
-            type="date"
-            value={filters.to}
-            onChange={(event) => applyFilters({ to: event.target.value })}
-          />
-          <SelectField
-            label={t('bills.statusFilter')}
-            name="status"
-            value={filters.status}
-            onChange={(event) =>
-              applyFilters({ status: event.target.value as BillFilters['status'] })
-            }
-          >
-            <option value="all">{t('bills.statusAll')}</option>
-            {BILL_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {t(`bills.status.${status}`)}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-      </Card>
+        <TextField
+          label={t('bills.from')}
+          name="from"
+          type="date"
+          value={filters.from}
+          onChange={(event) => applyFilters({ from: event.target.value })}
+        />
+        <TextField
+          label={t('bills.to')}
+          name="to"
+          type="date"
+          value={filters.to}
+          onChange={(event) => applyFilters({ to: event.target.value })}
+        />
+        <SelectField
+          label={t('bills.statusFilter')}
+          name="status"
+          value={filters.status}
+          onChange={(event) =>
+            applyFilters({ status: event.target.value as BillFilters['status'] })
+          }
+        >
+          <option value="all">{t('bills.statusAll')}</option>
+          {BILL_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {t(`bills.status.${status}`)}
+            </option>
+          ))}
+        </SelectField>
+      </FilterRow>
+      {badPhone && <ErrorAlert>{t('bills.phoneFormat')}</ErrorAlert>}
 
       {bills.isPending ? (
         <p role="status">{t('common.loading')}</p>
@@ -120,13 +103,63 @@ export function BillsPage() {
           {bills.data.items.length === 0 ? (
             <p className="text-slate-700">{t('bills.empty')}</p>
           ) : (
-            <ul className="flex flex-col gap-4">
-              {bills.data.items.map((bill) => (
-                <li key={bill.id}>
-                  <BillRow bill={bill} />
-                </li>
-              ))}
-            </ul>
+            <TableFrame>
+              <table className={tableBase}>
+                <caption className="sr-only">{t('bills.title')}</caption>
+                <thead className={tableHead}>
+                  <tr>
+                    <th scope="col" className={th}>
+                      {t('bills.col.billNo')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('bills.col.when')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('bills.col.cashier')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('bills.col.customer')}
+                    </th>
+                    <th scope="col" className={`${th} ${numeric}`}>
+                      {t('billing.total')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('bills.col.status')}
+                    </th>
+                    <th scope="col" className={th}>
+                      <span className="sr-only">{t('billing.col.actions')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bills.data.items.map((bill) => (
+                    <tr key={bill.id} className={tr}>
+                      <td className={`${td} font-medium whitespace-nowrap`}>{bill.billNo}</td>
+                      <td className={`${td} whitespace-nowrap`}>
+                        {formatDateTime(bill.createdAt)}
+                      </td>
+                      <td className={td}>{bill.cashier.fullName}</td>
+                      <td className={td}>{customerText(bill)}</td>
+                      <td className={`${td} ${numeric} font-semibold`}>
+                        {formatPaise(bill.totalPaise)}
+                      </td>
+                      <td className={td}>
+                        <BillStatusBadge status={bill.status} />
+                      </td>
+                      <td className={`${td} text-right`}>
+                        <Link
+                          to={`/bills/${bill.id}`}
+                          aria-label={t('bills.openNamed', { billNo: bill.billNo })}
+                          className="font-medium text-blue-800 underline-offset-4 hover:underline"
+                        >
+                          {t('bills.open')}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableFrame>
           )}
           <Pager page={bills.data} busy={bills.isPlaceholderData} onOffsetChange={setOffset} />
         </>

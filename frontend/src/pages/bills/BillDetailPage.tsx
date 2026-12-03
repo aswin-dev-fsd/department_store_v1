@@ -6,6 +6,17 @@ import { errorMessage } from '../../api/errors';
 import { useMe } from '../../auth/queries';
 import { useCancelBill } from '../../bills/mutations';
 import { useBill } from '../../bills/queries';
+import {
+  Figure,
+  numeric,
+  PageHeader,
+  tableBase,
+  TableFrame,
+  tableHead,
+  td,
+  th,
+  tr,
+} from '../../components/page';
 import { QueryProblem } from '../../components/QueryProblem';
 import { Button, Card, ErrorAlert, Notice, TextField } from '../../components/ui';
 import { describeFailure } from '../../forms/fieldErrors';
@@ -19,8 +30,6 @@ const modeLabel = {
   upi: 'receipt.mode.upi',
   card: 'receipt.mode.card',
 } as const satisfies Record<PaymentMode, string>;
-
-const cell = 'py-2 pr-3';
 
 /** Cancel a completed bill: a reason, then a confirmation naming the bill and its total. */
 function CancelBill({ bill }: { bill: Bill }) {
@@ -102,22 +111,27 @@ function BillView({ bill }: { bill: Bill }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">{t('bills.billTitle', { billNo: bill.billNo })}</h1>
-          <p className="text-slate-700">
-            {formatDateTime(bill.createdAt)} · {bill.cashier.fullName}
-          </p>
-        </div>
-        <div className="flex items-center gap-4">
-          <BillStatusBadge status={bill.status} />
-          <Link to="/bills" className="py-2 text-blue-800 underline-offset-4 hover:underline">
-            {t('bills.backToList')}
-          </Link>
-        </div>
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t('bills.billTitle', { billNo: bill.billNo })}
+        badge={<BillStatusBadge status={bill.status} />}
+        intro={`${formatDateTime(bill.createdAt)} · ${bill.cashier.fullName}`}
+        actions={
+          <>
+            <Button variant="secondary" disabled={printing} onClick={reprint}>
+              {printing ? t('bills.printing') : t('bills.reprint')}
+            </Button>
+            <Link
+              to="/bills"
+              className="px-2 py-2 text-blue-800 underline-offset-4 hover:underline"
+            >
+              {t('bills.backToList')}
+            </Link>
+          </>
+        }
+      />
 
+      {printProblem && <ErrorAlert>{t('bills.printFailed', { reason: printProblem })}</ErrorAlert>}
       {bill.status === 'cancelled' && bill.cancelledBy && bill.cancelledAt && (
         <Notice>
           {t('bills.cancelledLine', {
@@ -128,92 +142,95 @@ function BillView({ bill }: { bill: Bill }) {
         </Notice>
       )}
 
-      <Card className="flex flex-col gap-1">
-        <p>
-          {bill.customer
-            ? t('bills.customerLine', {
-                customer: bill.customer.name
-                  ? `${bill.customer.name} (${bill.customer.phone})`
-                  : bill.customer.phone,
-              })
-            : t('bills.walkIn')}
-        </p>
-      </Card>
-
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold">{t('bills.linesTitle')}</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-300">
-                <th className={cell}>{t('billing.col.item')}</th>
-                <th className={`${cell} text-right`}>{t('billing.col.price')}</th>
-                <th className={`${cell} text-right`}>{t('billing.col.quantity')}</th>
-                <th className={`${cell} text-right`}>{t('billing.col.discount')}</th>
-                <th className="py-2 text-right">{t('billing.col.total')}</th>
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <TableFrame>
+          <table className={tableBase}>
+            <caption className="sr-only">{t('bills.linesTitle')}</caption>
+            <thead className={tableHead}>
+              <tr>
+                <th scope="col" className={th}>
+                  {t('billing.col.item')}
+                </th>
+                <th scope="col" className={`${th} ${numeric}`}>
+                  {t('billing.col.price')}
+                </th>
+                <th scope="col" className={`${th} ${numeric}`}>
+                  {t('billing.col.quantity')}
+                </th>
+                <th scope="col" className={`${th} ${numeric}`}>
+                  {t('billing.col.discount')}
+                </th>
+                <th scope="col" className={`${th} ${numeric}`}>
+                  {t('billing.col.total')}
+                </th>
               </tr>
             </thead>
             <tbody>
               {bill.lines.map((line) => (
-                <tr key={line.lineNo} className="border-b border-slate-100">
-                  <td className={cell}>
-                    {line.itemName}{' '}
-                    <span className="text-slate-600">
+                <tr key={line.lineNo} className={tr}>
+                  <td className={td}>
+                    <span className="font-medium">{line.itemName}</span>{' '}
+                    <span className="text-xs text-slate-600">
                       {t('picker.codeLine', { code: line.itemCode })}
                     </span>
                   </td>
-                  <td className={`${cell} text-right`}>{formatPaise(line.unitPricePaise)}</td>
-                  <td className={`${cell} text-right`}>{line.quantity}</td>
-                  <td className={`${cell} text-right`}>
+                  <td className={`${td} ${numeric}`}>{formatPaise(line.unitPricePaise)}</td>
+                  <td className={`${td} ${numeric}`}>{line.quantity}</td>
+                  <td className={`${td} ${numeric}`}>
                     {line.discountPaise > 0 ? formatPaise(line.discountPaise) : '—'}
                   </td>
-                  <td className="py-2 text-right">{formatPaise(line.lineTotalPaise)}</td>
+                  <td className={`${td} ${numeric} font-semibold`}>
+                    {formatPaise(line.lineTotalPaise)}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </TableFrame>
 
-        <dl className="mt-4 ml-auto flex max-w-xs flex-col gap-1">
-          <div className="flex justify-between">
-            <dt>{t('billing.subtotal')}</dt>
-            <dd>{formatPaise(bill.subtotalPaise)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>{t('billing.discount')}</dt>
-            <dd>−{formatPaise(bill.discountPaise)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>{t('billing.roundOff')}</dt>
-            <dd>
-              {bill.roundOffPaise >= 0 ? '+' : '−'}
-              {formatPaise(Math.abs(bill.roundOffPaise))}
-            </dd>
-          </div>
-          <div className="flex justify-between border-t border-slate-300 pt-1 text-lg font-semibold">
-            <dt>{t('billing.total')}</dt>
-            <dd>{formatPaise(bill.totalPaise)}</dd>
-          </div>
-          {bill.payments.map((payment) => (
-            <div key={payment.mode} className="flex justify-between text-slate-700">
-              <dt>{t(modeLabel[payment.mode])}</dt>
-              <dd>{formatPaise(payment.amountPaise)}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-
-      <Card className="flex flex-col gap-4">
-        <div>
-          <Button variant="secondary" disabled={printing} onClick={reprint}>
-            {printing ? t('bills.printing') : t('bills.reprint')}
-          </Button>
-        </div>
-        {printProblem && (
-          <ErrorAlert>{t('bills.printFailed', { reason: printProblem })}</ErrorAlert>
-        )}
-        {bill.status === 'completed' && canCancel && <CancelBill key={bill.id} bill={bill} />}
-      </Card>
+        <aside aria-label={t('billing.totalsLabel')} className="flex flex-col gap-3">
+          <Figure
+            label={t('billing.total')}
+            value={formatPaise(bill.totalPaise)}
+            detail={
+              bill.customer
+                ? t('bills.customerLine', {
+                    customer: bill.customer.name
+                      ? `${bill.customer.name} (${bill.customer.phone})`
+                      : bill.customer.phone,
+                  })
+                : t('bills.walkIn')
+            }
+          />
+          <Card>
+            <dl className="flex flex-col gap-1 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-slate-600">{t('billing.subtotal')}</dt>
+                <dd className="tabular-nums">{formatPaise(bill.subtotalPaise)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-600">{t('billing.discount')}</dt>
+                <dd className="tabular-nums">−{formatPaise(bill.discountPaise)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-slate-600">{t('billing.roundOff')}</dt>
+                <dd className="tabular-nums">
+                  {bill.roundOffPaise >= 0 ? '+' : '−'}
+                  {formatPaise(Math.abs(bill.roundOffPaise))}
+                </dd>
+              </div>
+              <div className="mt-1 border-t border-slate-200 pt-1" />
+              {bill.payments.map((payment) => (
+                <div key={payment.mode} className="flex justify-between">
+                  <dt className="text-slate-600">{t(modeLabel[payment.mode])}</dt>
+                  <dd className="tabular-nums">{formatPaise(payment.amountPaise)}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+          {bill.status === 'completed' && canCancel && <CancelBill key={bill.id} bill={bill} />}
+        </aside>
+      </div>
     </div>
   );
 }

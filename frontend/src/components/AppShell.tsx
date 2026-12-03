@@ -31,10 +31,11 @@ const linkStyle = 'rounded-md px-2 py-2 underline-offset-4 hover:underline';
 export function AppShell() {
   const me = useMe().data;
   const logout = useLogout();
-  // The counter uses the whole window, and on a large screen exactly one window: no page scroll
+  // Every screen uses the full width under a slim one-line header; the counter also fills exactly
+  // one window on a large screen (no page scroll), while other screens scroll as a page. Short
+  // forms keep a narrow centred column themselves (NarrowPage).
   const counter = useLocation().pathname === '/billing';
   if (!me) return null;
-  const width = counter ? 'max-w-none' : 'max-w-6xl';
 
   // While a password change or branch choice is due, the only way out is to do it (or log out)
   const setupPending = me.user.mustChangePassword || me.needsBranchSelection;
@@ -48,9 +49,7 @@ export function AppShell() {
       className={`min-h-screen bg-slate-50 text-slate-900 ${counter ? 'lg:flex lg:h-screen lg:flex-col' : ''}`}
     >
       <header className="shrink-0 border-b border-slate-200 bg-white print:hidden">
-        <div
-          className={`mx-auto flex ${width} flex-wrap items-center gap-x-6 gap-y-1 px-4 ${counter ? 'py-1' : 'py-2'}`}
-        >
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-1">
           <span className="text-lg font-semibold">{t('app.name')}</span>
           {links.length > 0 && (
             <nav aria-label={t('nav.main')} className="flex gap-1">
@@ -90,18 +89,12 @@ export function AppShell() {
           </div>
         </div>
         {logout.isError && (
-          <div className={`mx-auto ${width} px-4 pb-2`}>
+          <div className="px-4 pb-2">
             <ErrorAlert>{errorMessage(logout.error)}</ErrorAlert>
           </div>
         )}
       </header>
-      <main
-        className={
-          counter
-            ? 'px-3 py-3 lg:min-h-0 lg:flex-1 lg:overflow-hidden'
-            : 'mx-auto max-w-6xl px-4 py-6'
-        }
-      >
+      <main className={counter ? 'px-3 py-3 lg:min-h-0 lg:flex-1 lg:overflow-hidden' : 'px-4 py-4'}>
         <Outlet />
       </main>
     </div>

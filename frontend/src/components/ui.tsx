@@ -45,7 +45,7 @@ function FieldFrame({ label, error, hint, children }: FieldFrameProps) {
         id,
         'aria-invalid': error ? true : undefined,
         'aria-describedby': describedBy || undefined,
-        className: `w-full rounded-md border bg-white px-3 text-base text-slate-900 read-only:bg-slate-100 ${
+        className: `w-full rounded-md border bg-white px-3 text-base text-slate-900 ${
           error ? 'border-red-600' : 'border-slate-400'
         } ${focusRing}`,
       })}
@@ -76,7 +76,13 @@ export function TextField({ label, error, hint, className = '', ...input }: Text
   return (
     <FieldFrame label={label} error={error} hint={hint}>
       {(control) => (
-        <input {...input} {...control} className={`h-11 ${control.className} ${className}`} />
+        // Grey while read-only (e.g. during a request); a <select> counts as read-only to CSS, so
+        // only text boxes carry this
+        <input
+          {...input}
+          {...control}
+          className={`h-11 read-only:bg-slate-100 ${control.className} ${className}`}
+        />
       )}
     </FieldFrame>
   );
@@ -100,7 +106,7 @@ export function TextAreaField({
           rows={3}
           {...input}
           {...control}
-          className={`min-h-24 py-2 ${control.className} ${className}`}
+          className={`min-h-24 py-2 read-only:bg-slate-100 ${control.className} ${className}`}
         />
       )}
     </FieldFrame>
@@ -208,10 +214,10 @@ export function KeyHint({
   );
 }
 
-/** A white panel for a screen's main content. */
+/** A white panel for a screen's main content (flat and compact, like the billing screen). */
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-lg border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+    <section className={`rounded-lg border border-slate-200 bg-white p-4 ${className}`}>
       {children}
     </section>
   );
