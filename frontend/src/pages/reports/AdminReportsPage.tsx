@@ -11,9 +11,10 @@ import {
 } from '@ds/shared';
 import { useState } from 'react';
 import { useBranchOptions } from '../../admin/queries';
+import { FilterRow, PageHeader } from '../../components/page';
 import { Pager } from '../../components/Pager';
 import { QueryProblem } from '../../components/QueryProblem';
-import { Card, ErrorAlert, SelectField, TextField } from '../../components/ui';
+import { ErrorAlert, SelectField, TextField } from '../../components/ui';
 import { t } from '../../i18n/t';
 import {
   isPaged,
@@ -94,41 +95,43 @@ export function AdminReportsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">{t(`reports.name.${choice.report}`)}</h1>
-          <p className="text-slate-700">{branchName}</p>
-        </div>
-        <PrintButton />
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t(`reports.name.${choice.report}`)}
+        intro={branchName}
+        actions={<PrintButton />}
+      />
 
-      <Card className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
-        <SelectField
-          label={t('reports.report')}
-          value={choice.report}
-          onChange={(event) => choose({ report: event.target.value as ReportName })}
-        >
-          {REPORTS.map((name) => (
-            <option key={name} value={name}>
-              {t(`reports.name.${name}`)}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label={t('reports.branch')}
-          value={choice.branchId === null ? '' : String(choice.branchId)}
-          onChange={(event) =>
-            choose({ branchId: event.target.value === '' ? null : Number(event.target.value) })
-          }
-        >
-          <option value="">{t('reports.allBranches')}</option>
-          {(branches.data ?? []).map((branch) => (
-            <option key={branch.id} value={String(branch.id)}>
-              {`${branch.code} — ${branch.name}`}
-            </option>
-          ))}
-        </SelectField>
+      <FilterRow>
+        <div className="min-w-60">
+          <SelectField
+            label={t('reports.report')}
+            value={choice.report}
+            onChange={(event) => choose({ report: event.target.value as ReportName })}
+          >
+            {REPORTS.map((name) => (
+              <option key={name} value={name}>
+                {t(`reports.name.${name}`)}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        <div className="min-w-60">
+          <SelectField
+            label={t('reports.branch')}
+            value={choice.branchId === null ? '' : String(choice.branchId)}
+            onChange={(event) =>
+              choose({ branchId: event.target.value === '' ? null : Number(event.target.value) })
+            }
+          >
+            <option value="">{t('reports.allBranches')}</option>
+            {(branches.data ?? []).map((branch) => (
+              <option key={branch.id} value={String(branch.id)}>
+                {`${branch.code} — ${branch.name}`}
+              </option>
+            ))}
+          </SelectField>
+        </div>
         {dates === 'day' && (
           <TextField
             label={t('reports.date')}
@@ -153,7 +156,7 @@ export function AdminReportsPage() {
             />
           </>
         )}
-      </Card>
+      </FilterRow>
 
       {problem ? (
         <ErrorAlert>{problem}</ErrorAlert>

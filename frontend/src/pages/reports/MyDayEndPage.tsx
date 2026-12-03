@@ -1,6 +1,7 @@
 import { formatPaise } from '@ds/shared';
 import { useState } from 'react';
 import { useMe } from '../../auth/queries';
+import { FilterRow, Figure, PageHeader } from '../../components/page';
 import { QueryProblem } from '../../components/QueryProblem';
 import { Card, TextField } from '../../components/ui';
 import { t } from '../../i18n/t';
@@ -10,8 +11,9 @@ import { DayTotalsList, PrintButton } from './ReportTables';
 
 /**
  * Reports → My day-end (overview §7.7): the cashier's own bills on a day (today by default) in the
- * branch they work in, laid out for counting the drawer: the cash to expect first, then UPI and
- * card to compare with the payment apps and the card machine, then the whole day.
+ * branch they work in, laid out for counting the drawer: the cash to expect first, as a large
+ * figure, then UPI and card to compare with the payment apps and the card machine, then the whole
+ * day. On paper the drawer figures print as the plain list they always were.
  */
 export function MyDayEndPage() {
   const me = useMe().data;
@@ -21,32 +23,26 @@ export function MyDayEndPage() {
   const totals = summary.data?.totals;
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">{t('reports.myDayTitle')}</h1>
-          <p className="text-slate-700">
-            {t('reports.myDayLine', {
-              name: me?.user.fullName ?? '',
-              branch: branch ? `${branch.code} — ${branch.name}` : '',
-              date,
-            })}
-          </p>
-        </div>
-        <PrintButton />
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t('reports.myDayTitle')}
+        intro={t('reports.myDayLine', {
+          name: me?.user.fullName ?? '',
+          branch: branch ? `${branch.code} — ${branch.name}` : '',
+          date,
+        })}
+        actions={<PrintButton />}
+      />
 
-      <Card className="print:hidden">
-        <div className="sm:max-w-60">
-          <TextField
-            label={t('reports.date')}
-            type="date"
-            value={date}
-            max={today()}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </div>
-      </Card>
+      <FilterRow>
+        <TextField
+          label={t('reports.date')}
+          type="date"
+          value={date}
+          max={today()}
+          onChange={(event) => setDate(event.target.value)}
+        />
+      </FilterRow>
 
       {date === '' ? (
         <p className="text-slate-700">{t('reports.chooseDate')}</p>
@@ -57,7 +53,37 @@ export function MyDayEndPage() {
       ) : (
         totals && (
           <>
-            <Card>
+            <section aria-label={t('reports.drawerTitle')} className="print:hidden">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Figure
+                  label={t('reports.cashExpected')}
+                  value={formatPaise(totals.payments.cash)}
+                  detail={t('reports.drawerHint')}
+                />
+                <Figure
+                  size="medium"
+                  label={t('receipt.mode.upi')}
+                  value={formatPaise(totals.payments.upi)}
+                />
+                <Figure
+                  size="medium"
+                  label={t('receipt.mode.card')}
+                  value={formatPaise(totals.payments.card)}
+                />
+                <Figure
+                  size="medium"
+                  label={t('reports.billCount')}
+                  value={totals.billCount}
+                  detail={t('reports.cancelledShort', {
+                    count: totals.cancelledCount,
+                    value: formatPaise(totals.cancelledPaise),
+                  })}
+                />
+              </div>
+            </section>
+
+            {/* Paper only: the drawer as it has always printed */}
+            <Card className="hidden print:block">
               <h2 className="mb-3 text-lg font-semibold">{t('reports.drawerTitle')}</h2>
               <dl className="report-list grid gap-3 sm:grid-cols-3">
                 <div>
@@ -75,7 +101,8 @@ export function MyDayEndPage() {
               </dl>
               <p className="mt-3 text-sm text-slate-600">{t('reports.drawerHint')}</p>
             </Card>
-            <Card>
+
+            <Card className="lg:max-w-2xl">
               <h2 className="mb-3 text-lg font-semibold">{t('reports.dayTitle')}</h2>
               <DayTotalsList totals={totals} />
             </Card>

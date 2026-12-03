@@ -25,7 +25,9 @@ export function PageHeader({
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="text-xl font-semibold">{title}</h1>
         {badge}
-        {intro && <p className="text-sm text-slate-600">{intro}</p>}
+        {intro && (
+          <p className="text-sm text-slate-600 print:text-base print:text-black">{intro}</p>
+        )}
       </div>
       {actions && (
         <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">{actions}</div>

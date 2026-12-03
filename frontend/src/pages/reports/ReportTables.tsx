@@ -17,10 +17,14 @@ import '../../print/report.css';
 // formatPaise; totals rows are bold. Styled for the screen with Tailwind and for A4 paper by
 // print/report.css.
 
-const th = 'px-2 py-2 text-left font-medium';
-const thRight = 'px-2 py-2 text-right font-medium';
-const td = 'px-2 py-1.5';
-const tdRight = 'px-2 py-1.5 text-right whitespace-nowrap';
+// Screen: the billing look (dense rows, grey sticky heads, tabular figures). Paper: print/report.css
+// sets the padding and rules, and the print: classes below undo the screen-only frame and tints,
+// so the A4 print stays as it was
+const th = 'px-3 py-2 text-left font-medium';
+const thRight = 'px-3 py-2 text-right font-medium';
+const td = 'px-3 py-1.5';
+const tdRight = 'px-3 py-1.5 text-right whitespace-nowrap tabular-nums';
+const headRow = 'bg-slate-100 text-slate-700 print:bg-transparent print:text-black';
 
 const modeLabel = {
   cash: 'receipt.mode.cash',
@@ -40,9 +44,11 @@ export function PrintButton() {
 /** A table with a caption, scrolling sideways on a narrow screen. */
 function ReportTable({ caption, children }: { caption: string; children: ReactNode }) {
   return (
-    <div className="report-table overflow-x-auto">
+    <div className="report-table overflow-x-auto rounded-lg border border-slate-200 bg-white print:rounded-none print:border-0">
       <table className="w-full border-collapse text-sm">
-        <caption className="mb-2 text-left text-base font-semibold">{caption}</caption>
+        <caption className="px-3 py-2 text-left text-base font-semibold print:mb-2 print:px-0 print:py-0">
+          {caption}
+        </caption>
         {children}
       </table>
     </div>
@@ -110,7 +116,7 @@ export function DaySummaryTable({ summary }: { summary: DaySummary }) {
   return (
     <ReportTable caption={t('reports.daySummaryCaption', { date: summary.date })}>
       <thead>
-        <tr className="border-b border-slate-300">
+        <tr className={`border-b border-slate-300 ${headRow}`}>
           <th className={th}>{t('reports.col.who')}</th>
           <th className={thRight}>{t('reports.billCount')}</th>
           <th className={thRight}>{t('reports.subtotal')}</th>
@@ -161,7 +167,7 @@ export function StockTable({ page, low }: { page: Page<StockReportRow>; low: boo
   return (
     <ReportTable caption={low ? t('reports.lowStockCaption') : t('reports.stockCaption')}>
       <thead>
-        <tr className="border-b border-slate-300">
+        <tr className={`border-b border-slate-300 ${headRow}`}>
           <th className={th}>{t('reports.col.item')}</th>
           <th className={th}>{t('reports.col.branch')}</th>
           <th className={th}>{t('reports.col.category')}</th>
@@ -195,7 +201,7 @@ export function ItemSalesTable({ report }: { report: ItemSalesReport }) {
     <>
       <ReportTable caption={t('reports.itemSalesCaption', { from: report.from, to: report.to })}>
         <thead>
-          <tr className="border-b border-slate-300">
+          <tr className={`border-b border-slate-300 ${headRow}`}>
             <th className={th}>{t('reports.col.item')}</th>
             <th className={th}>{t('reports.col.branch')}</th>
             <th className={thRight}>{t('reports.col.packs')}</th>
@@ -244,7 +250,7 @@ export function ItemSalesTable({ report }: { report: ItemSalesReport }) {
 export function PurchaseRegisterTables({ register }: { register: PurchaseRegister }) {
   const head = (
     <thead>
-      <tr className="border-b border-slate-300">
+      <tr className={`border-b border-slate-300 ${headRow}`}>
         <th className={th}>{t('reports.col.vendor')}</th>
         <th className={th}>{t('reports.col.branch')}</th>
         <th className={th}>{t('reports.col.invoice')}</th>
@@ -294,7 +300,7 @@ export function PurchaseRegisterTables({ register }: { register: PurchaseRegiste
       {register.cancelled.length > 0 && (
         <ReportTable caption={t('reports.cancelledPurchases')}>
           <thead>
-            <tr className="border-b border-slate-300">
+            <tr className={`border-b border-slate-300 ${headRow}`}>
               <th className={th}>{t('reports.col.vendor')}</th>
               <th className={th}>{t('reports.col.branch')}</th>
               <th className={th}>{t('reports.col.invoice')}</th>

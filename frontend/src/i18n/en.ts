@@ -316,6 +316,7 @@ export const en = {
   'reports.netTotal': 'Net total',
   'reports.cancelled': 'Cancelled',
   'reports.cancelledValue': '{count} ({value})',
+  'reports.cancelledShort': '{count} cancelled ({value})',
   'reports.noBills': 'No bills on this day.',
   'reports.daySummaryCaption': 'Day sales summary for {date}',
   'reports.branchTotal': 'Total {branch}',

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMe } from '../../auth/queries';
+import { PageHeader } from '../../components/page';
 import { Pager } from '../../components/Pager';
 import { QueryProblem } from '../../components/QueryProblem';
 import { t } from '../../i18n/t';
@@ -14,17 +15,22 @@ export function BranchStockReportPage({ low }: { low: boolean }) {
   const stock = useOwnStock(low, offset);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">
-            {low ? t('reports.lowStockTitle') : t('reports.stockTitle')}
-          </h1>
-          {branch && <p className="text-slate-700">{`${branch.code} — ${branch.name}`}</p>}
-          {low && <p className="text-sm text-slate-600">{t('reports.lowStockHint')}</p>}
-        </div>
-        <PrintButton />
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={low ? t('reports.lowStockTitle') : t('reports.stockTitle')}
+        intro={
+          <>
+            {branch && `${branch.code} — ${branch.name}`}
+            {low && (
+              <>
+                {branch && ' · '}
+                {t('reports.lowStockHint')}
+              </>
+            )}
+          </>
+        }
+        actions={<PrintButton />}
+      />
 
       {stock.isPending ? (
         <p role="status">{t('common.loading')}</p>
