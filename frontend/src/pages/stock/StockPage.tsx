@@ -4,66 +4,80 @@ import { Link } from 'react-router-dom';
 import { useBranchOptions } from '../../admin/queries';
 import { useMe } from '../../auth/queries';
 import { useCategoryOptions } from '../../catalog/queries';
+import {
+  FilterRow,
+  numeric,
+  PageHeader,
+  tableBase,
+  TableFrame,
+  tableHead,
+  td,
+  th,
+  tr,
+} from '../../components/page';
 import { Pager } from '../../components/Pager';
 import { QueryProblem } from '../../components/QueryProblem';
 import { StatusBadge } from '../../components/StatusBadge';
-import { Button, Card, SelectField } from '../../components/ui';
+import { SelectField } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { isLowStock } from '../../stock/display';
 import { useStock } from '../../stock/queries';
 import { MovementsPanel } from './MovementsPanel';
 
-interface StockCardProps {
+interface StockRowProps {
   line: StockLine;
   categoryName: string | null;
+  /** Whether the list shows a category column (only a cashier's, who can filter by it). */
+  showCategory: boolean;
   /** The branch an Admin chose; null for a cashier. */
   branchId: number | null;
 }
 
 /** One item and how many are in stock, with its movement history one click away. */
-function StockCard({ line, categoryName, branchId }: StockCardProps) {
+function StockRow({ line, categoryName, showCategory, branchId }: StockRowProps) {
   const [showHistory, setShowHistory] = useState(false);
+  const columns = showCategory ? 5 : 4;
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{line.name}</h2>
-          <p className="font-mono text-sm text-slate-600">
+    <>
+      <tr className={tr}>
+        <td className={td}>
+          <p className="leading-snug font-medium">{line.name}</p>
+          <p className="font-mono text-xs text-slate-600">
             {line.code}
             {line.barcode ? ` · ${line.barcode}` : ''}
           </p>
-          {categoryName && (
-            <p className="text-sm text-slate-700">
-              {t('stock.categoryLine', { category: categoryName })}
-            </p>
-          )}
-        </div>
-        <div className="text-right">
-          <p className="text-2xl font-semibold">{line.quantity}</p>
-          <p className="text-sm text-slate-600">{t('stock.quantity')}</p>
-        </div>
-      </div>
-
-      {(isLowStock(line) || !line.isActive) && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {isLowStock(line) && <StatusBadge tone="amber">{t('stock.lowStock')}</StatusBadge>}
-          {!line.isActive && <StatusBadge tone="grey">{t('badge.inactive')}</StatusBadge>}
-        </div>
+        </td>
+        {showCategory && <td className={td}>{categoryName ?? '—'}</td>}
+        <td className={`${td} ${numeric} text-lg font-semibold`}>{line.quantity}</td>
+        <td className={td}>
+          <span className="flex flex-wrap gap-2">
+            {isLowStock(line) && <StatusBadge tone="amber">{t('stock.lowStock')}</StatusBadge>}
+            {!line.isActive && <StatusBadge tone="grey">{t('badge.inactive')}</StatusBadge>}
+          </span>
+        </td>
+        <td className={`${td} text-right`}>
+          <button
+            type="button"
+            aria-expanded={showHistory}
+            aria-label={t(showHistory ? 'stock.hideHistoryNamed' : 'stock.showHistoryNamed', {
+              name: line.name,
+            })}
+            onClick={() => setShowHistory(!showHistory)}
+            className="font-medium whitespace-nowrap text-blue-800 underline-offset-4 hover:underline"
+          >
+            {showHistory ? t('stock.hideHistory') : t('stock.showHistory')}
+          </button>
+        </td>
+      </tr>
+      {showHistory && (
+        <tr className="border-b border-slate-200 bg-slate-50">
+          <td colSpan={columns} className="px-3 pb-3">
+            <MovementsPanel itemId={line.itemId} branchId={branchId} />
+          </td>
+        </tr>
       )}
-
-      <div className="mt-4">
-        <Button
-          variant="secondary"
-          aria-expanded={showHistory}
-          onClick={() => setShowHistory(!showHistory)}
-        >
-          {showHistory ? t('stock.hideHistory') : t('stock.showHistory')}
-        </Button>
-      </div>
-
-      {showHistory && <MovementsPanel itemId={line.itemId} branchId={branchId} />}
-    </Card>
+    </>
   );
 }
 
@@ -83,10 +97,10 @@ function StockView({ branchId }: { branchId: number | null }) {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {canFilterByCategory && (
-        <Card>
-          <div className="sm:max-w-80">
+        <FilterRow>
+          <div className="min-w-72">
             <SelectField
               label={t('stock.categoryFilter')}
               name="categoryFilter"
@@ -105,7 +119,7 @@ function StockView({ branchId }: { branchId: number | null }) {
               ))}
             </SelectField>
           </div>
-        </Card>
+        </FilterRow>
       )}
 
       {stock.isPending ? (
@@ -117,19 +131,47 @@ function StockView({ branchId }: { branchId: number | null }) {
           {stock.data.items.length === 0 ? (
             <p className="text-slate-700">{t('stock.empty')}</p>
           ) : (
-            <ul className="flex flex-col gap-4">
-              {stock.data.items.map((line) => (
-                <li key={line.itemId}>
-                  <StockCard
-                    line={line}
-                    branchId={branchId}
-                    categoryName={
-                      line.categoryId === null ? null : (categoryNames.get(line.categoryId) ?? null)
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
+            <TableFrame>
+              <table className={tableBase}>
+                <caption className="sr-only">{t('stock.title')}</caption>
+                <thead className={tableHead}>
+                  <tr>
+                    <th scope="col" className={th}>
+                      {t('stock.col.item')}
+                    </th>
+                    {canFilterByCategory && (
+                      <th scope="col" className={th}>
+                        {t('stock.col.category')}
+                      </th>
+                    )}
+                    <th scope="col" className={`${th} ${numeric}`}>
+                      {t('stock.quantity')}
+                    </th>
+                    <th scope="col" className={th}>
+                      <span className="sr-only">{t('stock.col.flags')}</span>
+                    </th>
+                    <th scope="col" className={th}>
+                      <span className="sr-only">{t('stock.historyTitle')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stock.data.items.map((line) => (
+                    <StockRow
+                      key={line.itemId}
+                      line={line}
+                      branchId={branchId}
+                      showCategory={canFilterByCategory}
+                      categoryName={
+                        line.categoryId === null
+                          ? null
+                          : (categoryNames.get(line.categoryId) ?? null)
+                      }
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </TableFrame>
           )}
           <Pager page={stock.data} busy={stock.isPlaceholderData} onOffsetChange={setOffset} />
         </>
@@ -144,14 +186,14 @@ function AdminStock() {
   const [chosen, setChosen] = useState<number | null>(null);
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
+    <div className="flex flex-col gap-4">
+      <FilterRow>
         {branches.isPending ? (
           <p role="status">{t('common.loading')}</p>
         ) : branches.isError ? (
           <QueryProblem error={branches.error} onRetry={() => void branches.refetch()} />
         ) : (
-          <div className="sm:max-w-80">
+          <div className="min-w-72">
             <SelectField
               label={t('stock.branch')}
               name="branch"
@@ -169,7 +211,7 @@ function AdminStock() {
             </SelectField>
           </div>
         )}
-      </Card>
+      </FilterRow>
       {chosen === null ? (
         <p className="text-slate-700">{t('stock.chooseBranchPrompt')}</p>
       ) : (
@@ -188,21 +230,21 @@ export function StockPage() {
   const readsAnyBranch = me.permissions.includes('report:all');
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-2xl">
-          <h1 className="text-xl font-semibold">{t('stock.title')}</h1>
-          <p className="text-slate-700">{t('stock.intro')}</p>
-        </div>
-        {me.permissions.includes('stock:adjust') && (
-          <Link
-            to="/stock/adjust"
-            className="inline-flex h-11 items-center justify-center rounded-md bg-blue-700 px-4 text-base font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          >
-            {t('adjust.title')}
-          </Link>
-        )}
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t('stock.title')}
+        intro={t('stock.intro')}
+        actions={
+          me.permissions.includes('stock:adjust') && (
+            <Link
+              to="/stock/adjust"
+              className="inline-flex h-11 items-center justify-center rounded-md bg-blue-700 px-4 text-base font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              {t('adjust.title')}
+            </Link>
+          )
+        }
+      />
       {readsAnyBranch ? <AdminStock /> : <StockView branchId={null} />}
     </div>
   );

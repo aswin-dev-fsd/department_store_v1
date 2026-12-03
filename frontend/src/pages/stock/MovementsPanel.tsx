@@ -1,5 +1,6 @@
 import type { StockMovement } from '@ds/shared';
 import { useState } from 'react';
+import { numeric, tableBase, td, th, tr } from '../../components/page';
 import { Pager } from '../../components/Pager';
 import { QueryProblem } from '../../components/QueryProblem';
 import { t } from '../../i18n/t';
@@ -15,8 +16,6 @@ function noteOf(movement: StockMovement): string {
   return parts.join(' — ');
 }
 
-const head = 'px-2 py-2 font-medium';
-
 interface MovementsPanelProps {
   itemId: number;
   /** The branch an Admin chose; null for a cashier, who reads the branch they work in. */
@@ -29,8 +28,8 @@ export function MovementsPanel({ itemId, branchId }: MovementsPanelProps) {
   const movements = useMovements(itemId, branchId, offset);
 
   return (
-    <div className="mt-4 border-t border-slate-200 pt-4">
-      <h3 className="mb-3 text-base font-semibold">{t('stock.historyTitle')}</h3>
+    <div className="pt-2">
+      <h3 className="mb-2 text-sm font-semibold text-slate-700">{t('stock.historyTitle')}</h3>
       {movements.isPending ? (
         <p role="status">{t('common.loading')}</p>
       ) : movements.isError && !movements.data ? (
@@ -40,46 +39,48 @@ export function MovementsPanel({ itemId, branchId }: MovementsPanelProps) {
           {movements.data.items.length === 0 ? (
             <p className="text-slate-700">{t('stock.historyEmpty')}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[42rem] border-collapse text-left text-sm">
+            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+              <table className={`${tableBase} min-w-[42rem]`}>
                 <caption className="sr-only">{t('stock.historyTitle')}</caption>
-                <thead>
-                  <tr className="border-b border-slate-300 text-slate-700">
-                    <th scope="col" className={head}>
+                <thead className="bg-slate-100 text-slate-700">
+                  <tr>
+                    <th scope="col" className={th}>
                       {t('stock.col.when')}
                     </th>
-                    <th scope="col" className={head}>
+                    <th scope="col" className={th}>
                       {t('stock.col.what')}
                     </th>
-                    <th scope="col" className={`${head} text-right`}>
+                    <th scope="col" className={`${th} ${numeric}`}>
                       {t('stock.col.change')}
                     </th>
-                    <th scope="col" className={`${head} text-right`}>
+                    <th scope="col" className={`${th} ${numeric}`}>
                       {t('stock.col.balance')}
                     </th>
-                    <th scope="col" className={head}>
+                    <th scope="col" className={th}>
                       {t('stock.col.note')}
                     </th>
-                    <th scope="col" className={head}>
+                    <th scope="col" className={th}>
                       {t('stock.col.by')}
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {movements.data.items.map((movement) => (
-                    <tr key={movement.id} className="border-b border-slate-200 align-top">
-                      <td className="px-2 py-2">{formatDateTime(movement.createdAt)}</td>
-                      <td className="px-2 py-2">{t(`stock.type.${movement.type}`)}</td>
+                    <tr key={movement.id} className={tr}>
+                      <td className={`${td} whitespace-nowrap`}>
+                        {formatDateTime(movement.createdAt)}
+                      </td>
+                      <td className={td}>{t(`stock.type.${movement.type}`)}</td>
                       <td
-                        className={`px-2 py-2 text-right font-semibold ${
+                        className={`${td} ${numeric} font-semibold ${
                           movement.quantity < 0 ? 'text-red-800' : 'text-green-800'
                         }`}
                       >
                         {signedQuantity(movement.quantity)}
                       </td>
-                      <td className="px-2 py-2 text-right">{movement.balanceAfter}</td>
-                      <td className="px-2 py-2">{noteOf(movement)}</td>
-                      <td className="px-2 py-2">{movement.createdBy.fullName}</td>
+                      <td className={`${td} ${numeric}`}>{movement.balanceAfter}</td>
+                      <td className={td}>{noteOf(movement)}</td>
+                      <td className={td}>{movement.createdBy.fullName}</td>
                     </tr>
                   ))}
                 </tbody>
