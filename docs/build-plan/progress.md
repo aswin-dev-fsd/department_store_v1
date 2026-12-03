@@ -436,3 +436,18 @@ Tasks 7.4–7.6 wait for PD-03, so the user asked to run the gate on Tasks 7.1�
 - **Checked in the browser** on the dev app at 1366×768, 1920×1080 and 900 px wide, by keyboard: no page scroll on large screens; items added by name; selection; + / − / Delete; F8, ↑ ↓ modes, change; Esc and focus back to the scan box; Esc-to-clear with Cancel focused; F4.
 - **Found and fixed during that check:** + / − read the quantity of the last render, so a held key could drop presses (now a reducer action); and the scan box lost the cursor after Esc from the payment step (it is now focused once the bill is no longer inert).
 - **Not checked:** no bill was saved (that would write to the dev database), so printing after the new step was not re-run. The browser tool sends empty key values for + and −, so they were checked with dispatched key events.
+- **Fix (2026-11-29, user's report):** the scan box's match list was covered by the grid's sticky column heads (both `z-10`); the scan box card is now its own layer above the grid.
+
+**Every other page in the billing look (2026-12-03), at the user's request ("bill page is good, update every other page").** Agreed by questions first: look only (no new shortcuts or flows); slim one-line header everywhere; data screens full width, short forms a narrow centred card; pages scroll normally; billing-density tables with sticky heads and one-row filters, paging unchanged; large headline figures where a page has one; printing untouched; compact title rows. Mockups of five page types approved, then built in seven commits, each checked in the browser at 1366×768:
+- **Shell and shared pieces** (`components/page.tsx`): `PageHeader`, `SectionTabs`, dense table classes, `PanelRow`, `rowButton`, `Figure`, `FilterRow`, `NarrowPage`; flat cards.
+- **Bills** (`87cc5b5`): dense list; a bill's lines beside a large total, Reprint in the title row, cancel in the side panel.
+- **Purchases** (`f153300`): dense list; the editor keeps its steps (Enter to the next box) with header fields in one row, the item box above a dense line grid (short heads, full wording as tooltip and input name; still "per pack"), and the large total with Post and Save draft beside it. Found in the check: long column heads made the grid scroll sideways at 1366 px.
+- **Stock** (`cd348e0`): dense list with history in a row beneath; adjustment beside an "in stock now → after" figure.
+- **Catalog** (`5611de7`): items, categories and vendors as dense tables; edit and deactivate open beneath the row.
+- **Reports** (`bf18422`): day-end drawer as large figures (the drawer still prints as its old list); report tables restyled with `print:` resets so the A4 print is unchanged; Admin choices in one row.
+- **Admin** (`4d25c45`): branches and users tables, narrow settings, import beside its file notes with counts as figures, flat overview cards.
+- **Login, password, branch picker, no access:** already centred cards; the status page lost its shadow.
+- **Also fixed:** drop-downs and file boxes showed the grey read-only tint (CSS treats them as read-only); only typed text boxes get it now.
+- **Checks:** frontend types, lint (outside `.claude/`), Prettier, `check:i18n`, 310 frontend tests, and a production build (637.4 kB JS) pass. No server, database or rule change.
+- **Not checked:** printing (the print preview cannot be driven from the browser tool; the A4 print classes were checked by reading `print/report.css`); phone widths beyond the 900 px check of the billing screen.
+- **Found on the way, not changed:** the duplicate-bill session's worktree folder (`.claude/worktrees/…`) sits inside the repo folder, so `npm run lint` and `npm run format:check` fail while it exists (729 lint errors there, none in the project's own files).

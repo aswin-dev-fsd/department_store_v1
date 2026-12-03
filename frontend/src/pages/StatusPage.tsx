@@ -33,7 +33,7 @@ export function StatusPage() {
   return (
     <main className="min-h-screen bg-slate-50 p-6 text-slate-900">
       <h1 className="text-2xl font-semibold">{t('app.name')}</h1>
-      <section className="mt-6 max-w-sm rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+      <section className="mt-6 max-w-sm rounded-lg border border-slate-200 bg-white p-4">
         <h2 className="mb-3 font-medium">{t('status.title')}</h2>
         <p data-testid="api-status" className={apiColour}>
           {t('status.apiLine', { status: apiStatus })}
