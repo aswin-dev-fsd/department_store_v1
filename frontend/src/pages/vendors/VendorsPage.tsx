@@ -9,81 +9,107 @@ import {
 import { useUpdateVendor } from '../../catalog/mutations';
 import { useVendors } from '../../catalog/queries';
 import { ConfirmBar } from '../../components/ConfirmBar';
+import {
+  FilterRow,
+  PageHeader,
+  PanelRow,
+  rowButton,
+  tableBase,
+  TableFrame,
+  tableHead,
+  td,
+  th,
+  tr,
+} from '../../components/page';
 import { Pager } from '../../components/Pager';
 import { QueryProblem } from '../../components/QueryProblem';
 import { SearchBox } from '../../components/SearchBox';
 import { StatusBadge } from '../../components/StatusBadge';
-import { Button, Card, ErrorAlert, SelectField } from '../../components/ui';
+import { Button, ErrorAlert, SelectField } from '../../components/ui';
 import { describeFailure } from '../../forms/fieldErrors';
 import { t } from '../../i18n/t';
 import { VendorForm } from './VendorForm';
 
-/** One vendor: its details, and the actions on it. */
-function VendorCard({ vendor }: { vendor: Vendor }) {
+const COLUMNS = 6;
+
+/** One vendor as a table row, with its actions; edit and deactivate open in a row beneath it. */
+function VendorRow({ vendor }: { vendor: Vendor }) {
   const [panel, setPanel] = useState<'edit' | 'deactivate' | null>(null);
   const update = useUpdateVendor();
   const failure = describeFailure(update.error);
-
-  if (panel === 'edit') return <VendorForm vendor={vendor} onClose={() => setPanel(null)} />;
 
   function setActive(isActive: boolean) {
     update.mutate({ id: vendor.id, changes: { isActive } }, { onSuccess: () => setPanel(null) });
   }
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{vendor.name}</h2>
-          {vendor.address && <p className="text-slate-700">{vendor.address}</p>}
-          {vendor.phone && (
-            <p className="text-sm text-slate-600">
-              {t('vendors.phoneLine', { phone: vendor.phone })}
-            </p>
-          )}
-          {vendor.gstin && (
-            <p className="text-sm text-slate-600">
-              {t('vendors.gstinLine', { gstin: vendor.gstin })}
-            </p>
-          )}
-        </div>
-        <StatusBadge tone={vendor.isActive ? 'green' : 'grey'}>
-          {vendor.isActive ? t('badge.active') : t('badge.inactive')}
-        </StatusBadge>
-      </div>
-
+    <>
+      <tr className={tr}>
+        <td className={`${td} font-medium`}>{vendor.name}</td>
+        <td className={td}>{vendor.address ?? '—'}</td>
+        <td className={`${td} whitespace-nowrap`}>{vendor.phone ?? '—'}</td>
+        <td className={`${td} font-mono text-xs`}>{vendor.gstin ?? '—'}</td>
+        <td className={td}>
+          <StatusBadge tone={vendor.isActive ? 'green' : 'grey'}>
+            {vendor.isActive ? t('badge.active') : t('badge.inactive')}
+          </StatusBadge>
+        </td>
+        <td className={`${td} text-right`}>
+          <span className="inline-flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              className={rowButton}
+              aria-label={t('common.editNamed', { name: vendor.name })}
+              onClick={() => setPanel(panel === 'edit' ? null : 'edit')}
+            >
+              {t('common.edit')}
+            </button>
+            {vendor.isActive ? (
+              <button
+                type="button"
+                className={rowButton}
+                aria-label={t('vendors.deactivateNamed', { name: vendor.name })}
+                onClick={() => setPanel('deactivate')}
+              >
+                {t('vendors.deactivate')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={rowButton}
+                aria-label={t('vendors.reactivateNamed', { name: vendor.name })}
+                disabled={update.isPending}
+                onClick={() => setActive(true)}
+              >
+                {t('vendors.reactivate')}
+              </button>
+            )}
+          </span>
+        </td>
+      </tr>
       {failure.message && panel === null && (
-        <div className="mt-3">
+        <PanelRow columns={COLUMNS}>
           <ErrorAlert>{failure.message}</ErrorAlert>
-        </div>
+        </PanelRow>
       )}
-
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button variant="secondary" onClick={() => setPanel('edit')}>
-          {t('common.edit')}
-        </Button>
-        {vendor.isActive ? (
-          <Button variant="secondary" onClick={() => setPanel('deactivate')}>
-            {t('vendors.deactivate')}
-          </Button>
-        ) : (
-          <Button variant="secondary" disabled={update.isPending} onClick={() => setActive(true)}>
-            {t('vendors.reactivate')}
-          </Button>
-        )}
-      </div>
-
+      {panel === 'edit' && (
+        <PanelRow columns={COLUMNS}>
+          <VendorForm vendor={vendor} onClose={() => setPanel(null)} />
+        </PanelRow>
+      )}
       {panel === 'deactivate' && (
-        <ConfirmBar
-          message={t('vendors.deactivateConfirm', { name: vendor.name })}
-          confirmLabel={t('vendors.deactivateYes')}
-          busy={update.isPending}
-          error={failure.message}
-          onConfirm={() => setActive(false)}
-          onCancel={() => setPanel(null)}
-        />
+        <PanelRow columns={COLUMNS}>
+          <ConfirmBar
+            message={t('vendors.deactivateConfirm', { name: vendor.name })}
+            confirmLabel={t('vendors.deactivateYes')}
+            busy={update.isPending}
+            error={failure.message}
+            onConfirm={() => setActive(false)}
+            onCancel={() => setPanel(null)}
+          />
+        </PanelRow>
       )}
-    </Card>
+    </>
   );
 }
 
@@ -101,26 +127,28 @@ export function VendorsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-2xl">
-          <h1 className="text-xl font-semibold">{t('vendors.title')}</h1>
-          <p className="text-slate-700">{t('vendors.intro')}</p>
-        </div>
-        <Button disabled={creating} onClick={() => setCreating(true)}>
-          {t('vendors.new')}
-        </Button>
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t('vendors.title')}
+        intro={t('vendors.intro')}
+        actions={
+          <Button disabled={creating} onClick={() => setCreating(true)}>
+            {t('vendors.new')}
+          </Button>
+        }
+      />
 
       {creating && <VendorForm onClose={() => setCreating(false)} />}
 
-      <Card className="flex flex-col gap-4">
-        <SearchBox
-          label={t('vendors.search')}
-          applied={filters.search}
-          onSearch={(search) => applyFilters({ ...filters, search })}
-        />
-        <div className="sm:max-w-80">
+      <FilterRow>
+        <div className="min-w-80 flex-1">
+          <SearchBox
+            label={t('vendors.search')}
+            applied={filters.search}
+            onSearch={(search) => applyFilters({ ...filters, search })}
+          />
+        </div>
+        <div className="min-w-48">
           <SelectField
             label={t('catalog.statusFilter')}
             name="statusFilter"
@@ -136,7 +164,7 @@ export function VendorsPage() {
             ))}
           </SelectField>
         </div>
-      </Card>
+      </FilterRow>
 
       {vendors.isPending ? (
         <p role="status">{t('common.loading')}</p>
@@ -147,13 +175,38 @@ export function VendorsPage() {
           {vendors.data.items.length === 0 ? (
             <p className="text-slate-700">{t('vendors.empty')}</p>
           ) : (
-            <ul className="flex flex-col gap-4">
-              {vendors.data.items.map((vendor) => (
-                <li key={vendor.id}>
-                  <VendorCard vendor={vendor} />
-                </li>
-              ))}
-            </ul>
+            <TableFrame>
+              <table className={tableBase}>
+                <caption className="sr-only">{t('vendors.title')}</caption>
+                <thead className={tableHead}>
+                  <tr>
+                    <th scope="col" className={th}>
+                      {t('vendors.col.name')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('vendors.col.address')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('vendors.col.phone')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('vendors.col.gstin')}
+                    </th>
+                    <th scope="col" className={th}>
+                      {t('items.col.status')}
+                    </th>
+                    <th scope="col" className={th}>
+                      <span className="sr-only">{t('billing.col.actions')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vendors.data.items.map((vendor) => (
+                    <VendorRow key={vendor.id} vendor={vendor} />
+                  ))}
+                </tbody>
+              </table>
+            </TableFrame>
           )}
           <Pager page={vendors.data} busy={vendors.isPlaceholderData} onOffsetChange={setOffset} />
         </>

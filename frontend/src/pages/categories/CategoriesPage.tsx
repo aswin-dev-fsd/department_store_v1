@@ -1,27 +1,48 @@
 import type { Category } from '@ds/shared';
 import { useState } from 'react';
 import { useCategories } from '../../catalog/queries';
+import {
+  PageHeader,
+  PanelRow,
+  rowButton,
+  tableBase,
+  TableFrame,
+  tableHead,
+  td,
+  th,
+  tr,
+} from '../../components/page';
 import { Pager } from '../../components/Pager';
 import { QueryProblem } from '../../components/QueryProblem';
-import { Button, Card } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { CategoryForm } from './CategoryForm';
 
-/** One category: its name, and the way to rename it. */
-function CategoryCard({ category }: { category: Category }) {
+/** One category as a table row; renaming opens in a row beneath it. */
+function CategoryRow({ category }: { category: Category }) {
   const [renaming, setRenaming] = useState(false);
 
-  if (renaming) return <CategoryForm category={category} onClose={() => setRenaming(false)} />;
-
   return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{category.name}</h2>
-        <Button variant="secondary" onClick={() => setRenaming(true)}>
-          {t('categories.rename')}
-        </Button>
-      </div>
-    </Card>
+    <>
+      <tr className={tr}>
+        <td className={`${td} font-medium`}>{category.name}</td>
+        <td className={`${td} text-right`}>
+          <button
+            type="button"
+            className={rowButton}
+            aria-label={t('categories.renameNamed', { name: category.name })}
+            onClick={() => setRenaming(!renaming)}
+          >
+            {t('categories.rename')}
+          </button>
+        </td>
+      </tr>
+      {renaming && (
+        <PanelRow columns={2}>
+          <CategoryForm category={category} onClose={() => setRenaming(false)} />
+        </PanelRow>
+      )}
+    </>
   );
 }
 
@@ -32,16 +53,16 @@ export function CategoriesPage() {
   const categories = useCategories(offset);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-2xl">
-          <h1 className="text-xl font-semibold">{t('categories.title')}</h1>
-          <p className="text-slate-700">{t('categories.intro')}</p>
-        </div>
-        <Button disabled={creating} onClick={() => setCreating(true)}>
-          {t('categories.new')}
-        </Button>
-      </header>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t('categories.title')}
+        intro={t('categories.intro')}
+        actions={
+          <Button disabled={creating} onClick={() => setCreating(true)}>
+            {t('categories.new')}
+          </Button>
+        }
+      />
 
       {creating && <CategoryForm onClose={() => setCreating(false)} />}
 
@@ -54,13 +75,26 @@ export function CategoriesPage() {
           {categories.data.items.length === 0 ? (
             <p className="text-slate-700">{t('categories.empty')}</p>
           ) : (
-            <ul className="flex flex-col gap-4">
-              {categories.data.items.map((category) => (
-                <li key={category.id}>
-                  <CategoryCard category={category} />
-                </li>
-              ))}
-            </ul>
+            <TableFrame>
+              <table className={tableBase}>
+                <caption className="sr-only">{t('categories.title')}</caption>
+                <thead className={tableHead}>
+                  <tr>
+                    <th scope="col" className={th}>
+                      {t('categories.col.name')}
+                    </th>
+                    <th scope="col" className={th}>
+                      <span className="sr-only">{t('billing.col.actions')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {categories.data.items.map((category) => (
+                    <CategoryRow key={category.id} category={category} />
+                  ))}
+                </tbody>
+              </table>
+            </TableFrame>
           )}
           <Pager
             page={categories.data}

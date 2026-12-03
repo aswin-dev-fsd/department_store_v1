@@ -84,6 +84,24 @@ export const tr = 'border-b border-slate-100 last:border-b-0 hover:bg-slate-50';
 /** Right-aligned digits that line up down the column. */
 export const numeric = 'text-right tabular-nums whitespace-nowrap';
 
+/** A small button for a table row's actions (Edit, Deactivate…), lighter than a page button. */
+export const rowButton =
+  'inline-flex h-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+
+/**
+ * A full-width row under a table row, for what opens from it (an edit form, a confirmation, a
+ * history): the row's own content keeps its place in the table.
+ */
+export function PanelRow({ columns, children }: { columns: number; children: ReactNode }) {
+  return (
+    <tr className="border-b border-slate-200 bg-slate-50">
+      <td colSpan={columns} className="px-3 py-3">
+        {children}
+      </td>
+    </tr>
+  );
+}
+
 /** A white panel holding one table, for the common case. */
 export function TableFrame({ children }: { children: ReactNode }) {
   return <div className={tableFrame}>{children}</div>;
