@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design-references/billing-mock.html"
+        ],
+        "createdAt": "2026-12-15T16:30:53.642Z",
+        "reason": "Claude triage: false positive. The table cells carry the inset (20px at the edge) and the payment buttons centre their text in 46px"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "docs/design-references/billing-mock.html"
+        ],
+        "createdAt": "2026-12-15T16:30:54.022Z",
+        "reason": "Claude triage: false positive. The h1 is for screen readers only and the h2 is the small label of a 54px amount"
+      }
+    ]
+  }
+}

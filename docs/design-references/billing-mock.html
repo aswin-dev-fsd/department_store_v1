@@ -1,0 +1,1495 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Billing page mock</title>
+    <!-- A design mock only: sample data, no server, not part of the app.
+         Open with #empty for a new bill, or #pay for the payment step. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Anek+Tamil:wght@400;500;600;700&display=swap"
+    />
+    <style>
+      :root {
+        --navy: #10213f;
+        --navy-soft: #b9c6dc;
+        --blue: #1552d1;
+        --blue-dark: #0f3fa5;
+        --tint: #e3ecfd;
+        --page: #edf1f7;
+        --rule: #d2dae7;
+        --edge: #8494ad;
+        --text: #14213a;
+        --muted: #4b5b75;
+        --amber: #8a4b00;
+        --red: #b3261e;
+        --green: #0c5f38;
+        --green-tint: #e0f3e8;
+        --row: 58px;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: var(--page);
+        color: var(--text);
+        font:
+          400 16px/1.35 'Anek Tamil',
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      input {
+        font: inherit;
+        font-variant-numeric: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      kbd {
+        display: inline-block;
+        min-width: 26px;
+        padding: 1px 6px;
+        border: 1px solid #b4c0d3;
+        border-radius: 4px;
+        background: #fff;
+        color: var(--muted);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 18px;
+        text-align: center;
+      }
+
+      /* Top bar: the open screen's tab is cut from the page below it */
+      .bar {
+        display: flex;
+        flex: none;
+        align-items: flex-end;
+        gap: 28px;
+        min-height: 54px;
+        padding: 0 20px;
+        background: var(--navy);
+        color: #fff;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        align-self: center;
+        gap: 10px;
+        font-size: 20px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .brand svg {
+        width: 28px;
+        height: 28px;
+        margin-top: -3px;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+      }
+      .tabs a {
+        padding: 10px 15px 9px;
+        border-radius: 6px 6px 0 0;
+        color: #dbe3f1;
+        text-decoration: none;
+      }
+      .tabs a:hover {
+        background: #1d3158;
+        color: #fff;
+      }
+      .tabs a[aria-current] {
+        background: var(--page);
+        color: var(--navy);
+        font-weight: 600;
+      }
+      .bar :focus-visible {
+        outline-color: #fff;
+        outline-offset: -3px;
+      }
+      .tabs a[aria-current]:focus-visible {
+        outline-color: var(--blue);
+      }
+      .who {
+        display: flex;
+        align-items: center;
+        align-self: center;
+        gap: 20px;
+        margin-left: auto;
+        font-size: 14px;
+        line-height: 1.25;
+        white-space: nowrap;
+      }
+      .who small {
+        display: block;
+        color: var(--navy-soft);
+        font-size: 13px;
+      }
+      .who a {
+        color: #fff;
+        text-underline-offset: 3px;
+      }
+      .who button {
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid #5f7398;
+        border-radius: 6px;
+        background: none;
+        color: #fff;
+      }
+      .who button:hover {
+        background: #1d3158;
+      }
+
+      /* The counter: the bill on the left, the money on the right, one window tall */
+      .counter {
+        display: grid;
+        flex: 1;
+        grid-template-columns: minmax(0, 1fr) 348px;
+        min-height: 0;
+      }
+      .bill {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .scan {
+        position: relative;
+        z-index: 3;
+        padding: 14px 20px 12px;
+      }
+      .scan label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 6px;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .scan-box {
+        position: relative;
+      }
+      .scan-box svg {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 54px;
+        height: 48px;
+        padding: 12px 13px;
+        border-right: 1px solid var(--rule);
+        border-radius: 4px 0 0 4px;
+        background: var(--tint);
+        pointer-events: none;
+      }
+      .scan input {
+        width: 100%;
+        height: 52px;
+        padding: 2px 16px 0 70px;
+        border: 2px solid var(--navy);
+        border-radius: 6px;
+        background: #fff;
+        font-size: 20px;
+      }
+      .scan input:focus-visible {
+        border-color: var(--blue);
+        outline: 3px solid #a9c4fa;
+        outline-offset: 0;
+      }
+      .scan input::placeholder,
+      .field input::placeholder {
+        color: #64738c;
+        opacity: 1;
+      }
+      .hint {
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .hint.problem {
+        color: var(--red);
+        font-weight: 500;
+      }
+      .matches {
+        position: absolute;
+        top: calc(100% + 4px);
+        right: 0;
+        left: 0;
+        max-height: 310px;
+        overflow: auto;
+        padding: 0;
+        border: 1px solid var(--edge);
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 8px 16px rgb(0 0 0 / 16%);
+        list-style: none;
+      }
+      .matches li {
+        display: grid;
+        grid-template-columns: 78px 1fr auto 96px;
+        gap: 12px;
+        padding: 11px 16px 9px;
+        cursor: pointer;
+      }
+      .matches li + li {
+        border-top: 1px solid #e7ecf4;
+      }
+      .matches li[aria-selected='true'] {
+        background: var(--tint);
+      }
+      .matches span {
+        color: var(--muted);
+      }
+      .matches b {
+        font-weight: 600;
+      }
+      .matches b:last-child {
+        text-align: right;
+      }
+
+      /* The lines, on ruled paper like a bill book: the empty rows below keep the same ruling */
+      .lines {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        border-top: 1px solid var(--rule);
+        background: #fff;
+      }
+      .sheet {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      .ruled {
+        flex: 1;
+        background: repeating-linear-gradient(
+          #fff 0 calc(var(--row) - 1px),
+          #e7ecf4 calc(var(--row) - 1px) var(--row)
+        );
+      }
+      .empty {
+        display: grid;
+        flex: 1;
+        place-content: center;
+        justify-items: center;
+        padding: 24px 20px 32px;
+        color: var(--muted);
+        font-size: 18px;
+        text-align: center;
+      }
+      .empty svg {
+        width: 210px;
+        height: 130px;
+        margin-bottom: 12px;
+      }
+      .empty strong {
+        color: var(--text);
+        font-size: 25px;
+        font-weight: 600;
+        line-height: 1.25;
+      }
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+      }
+      th {
+        position: sticky;
+        z-index: 2;
+        top: 0;
+        height: 38px;
+        padding: 3px 12px 0;
+        border-bottom: 1px solid #9db8ea;
+        background: #d6e4fc;
+        color: var(--navy);
+        font-size: 14px;
+        font-weight: 500;
+        text-align: right;
+        white-space: nowrap;
+      }
+      th:nth-child(2) {
+        text-align: left;
+      }
+      td {
+        height: var(--row);
+        padding: 6px 12px;
+        border-bottom: 1px solid #e7ecf4;
+        text-align: right;
+        white-space: nowrap;
+      }
+      td:first-child,
+      th:first-child {
+        width: 64px;
+        padding: 0 0 0 20px;
+        text-align: center;
+      }
+      td:nth-child(2) {
+        width: 99%;
+        text-align: left;
+        white-space: normal;
+      }
+      td:last-child,
+      th:last-child {
+        width: 60px;
+        padding: 0 12px 0 0;
+      }
+      /* Fixed columns, so the headings stay put from the empty bill to a long one */
+      @media (min-width: 681px) {
+        table {
+          table-layout: fixed;
+        }
+        th:nth-child(2) {
+          width: auto;
+        }
+        th:nth-child(3) {
+          width: 122px;
+        }
+        th:nth-child(4) {
+          width: 100px;
+        }
+        th:nth-child(5) {
+          width: 154px;
+        }
+        th:nth-child(6) {
+          width: 126px;
+        }
+      }
+      .no {
+        display: inline-grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 4px;
+        color: var(--muted);
+      }
+      .name {
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .about {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.25;
+      }
+      .about span {
+        margin-left: 12px;
+      }
+      .warn {
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .warn.low {
+        color: var(--amber);
+      }
+      .warn.bad {
+        color: var(--red);
+      }
+      td input {
+        height: 40px;
+        padding: 2px 10px 0;
+        border: 1px solid var(--edge);
+        border-radius: 5px;
+        background: #fff;
+        font-size: 17px;
+        text-align: right;
+      }
+      td input[aria-invalid='true'] {
+        border: 2px solid var(--red);
+      }
+      .qty {
+        width: 68px;
+        font-weight: 600;
+      }
+      .off {
+        width: 88px;
+      }
+      .line-total {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .remove {
+        display: inline-grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border: 0;
+        border-radius: 5px;
+        background: none;
+        color: var(--muted);
+      }
+      .remove:hover {
+        background: #fbe9e7;
+        color: var(--red);
+      }
+      .remove svg {
+        width: 16px;
+        height: 16px;
+      }
+      tr.on td {
+        border-bottom-color: #bed2fa;
+        background: var(--tint);
+      }
+      tr.on .no {
+        background: var(--blue);
+        color: #fff;
+        font-weight: 600;
+      }
+      .keys {
+        display: flex;
+        flex: none;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 20px;
+        padding: 9px 20px;
+        border-top: 1px solid var(--rule);
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .keys span {
+        white-space: nowrap;
+      }
+      .keys kbd {
+        margin-right: 3px;
+      }
+      .keys .next {
+        margin-left: 14px;
+      }
+
+      /* The money, under the total */
+      .money {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: auto;
+        border-left: 1px solid var(--rule);
+        background: #fff;
+      }
+      .display {
+        padding: 12px 22px 14px;
+        background:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 112'%3E%3Cpath d='M12 38h76l10 74H2z' fill='white' fill-opacity='.17'/%3E%3Cpath d='M31 54V30a19 19 0 0 1 38 0v24' fill='none' stroke='white' stroke-opacity='.26' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E")
+            right 14px bottom / auto 60% no-repeat,
+          linear-gradient(115deg, #0a2c80 10%, #1457d8 90%);
+        color: #fff;
+      }
+      .display p {
+        color: #e4ecff;
+      }
+      .display output {
+        display: block;
+        font-size: 54px;
+        font-weight: 600;
+        line-height: 1.12;
+        letter-spacing: -0.01em;
+      }
+      .display output.long {
+        font-size: 42px;
+      }
+      .block {
+        padding: 14px 22px;
+      }
+      .block + .block {
+        border-top: 1px solid var(--rule);
+      }
+      dl div {
+        display: flex;
+        justify-content: space-between;
+        padding: 3px 0;
+      }
+      dt {
+        color: var(--muted);
+      }
+      dd {
+        font-weight: 500;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 36px;
+        margin-top: 5px;
+        cursor: pointer;
+      }
+      .check input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--blue);
+      }
+      .field-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+      .field {
+        display: block;
+        margin-top: 10px;
+      }
+      .field > span {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 15px;
+      }
+      .field input {
+        width: 100%;
+        height: 44px;
+        padding: 2px 12px 0;
+        border: 1px solid var(--edge);
+        border-radius: 5px;
+        background: #fff;
+        font-size: 17px;
+      }
+      .with-icon {
+        position: relative;
+        display: block;
+      }
+      .with-icon svg {
+        position: absolute;
+        top: 12px;
+        left: 13px;
+        width: 20px;
+        height: 20px;
+        color: var(--muted);
+        pointer-events: none;
+      }
+      .with-icon input {
+        font-weight: 400;
+        padding-left: 42px;
+      }
+      .primary svg {
+        width: 28px;
+        height: 28px;
+        margin-top: -3px;
+      }
+      .primary {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        width: 100%;
+        height: 60px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--blue);
+        color: #fff;
+        font-size: 23px;
+        font-weight: 600;
+      }
+      .primary:hover {
+        background: var(--blue-dark);
+      }
+      .primary kbd {
+        border-color: #7fa3ee;
+        background: none;
+        color: #fff;
+      }
+      .primary:disabled {
+        background: #dfe5ee;
+        color: #56647c;
+        cursor: not-allowed;
+      }
+      .primary:disabled kbd {
+        border-color: #a5b1c4;
+        color: #56647c;
+      }
+      .pay {
+        margin-top: auto;
+        padding: 14px 22px 18px;
+      }
+      .pay .hint {
+        margin: 0 0 8px;
+      }
+      .note {
+        padding: 10px 22px;
+        background: var(--green-tint);
+        color: var(--green);
+        font-weight: 500;
+      }
+      .confirm {
+        padding: 14px 22px;
+        border-top: 1px solid var(--rule);
+        background: #fdf0ee;
+      }
+      .confirm div {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .plain,
+      .danger {
+        flex: 1;
+        height: 44px;
+        border: 1px solid var(--edge);
+        border-radius: 5px;
+        background: #fff;
+        font-weight: 500;
+      }
+      .plain:hover {
+        background: #f1f4f9;
+      }
+      .danger {
+        border-color: var(--red);
+        background: var(--red);
+        color: #fff;
+      }
+
+      /* The payment step (F8) */
+      dialog {
+        width: min(452px, calc(100vw - 24px));
+        max-height: calc(100vh - 24px);
+        margin: auto;
+        padding: 0;
+        overflow: auto;
+        border: 0;
+        border-radius: 8px;
+        color: var(--text);
+      }
+      dialog::backdrop {
+        background: rgb(16 33 63 / 55%);
+      }
+      dialog h2 {
+        font-size: 16px;
+        font-weight: 400;
+      }
+      .step {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 18px 22px 18px;
+      }
+      .modes {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 1px solid var(--edge);
+        border-radius: 6px;
+      }
+      .modes button {
+        height: 46px;
+        border: 0;
+        background: none;
+        font-weight: 500;
+      }
+      .modes button + button {
+        border-left: 1px solid var(--rule);
+      }
+      .modes button[aria-checked='true'] {
+        border-radius: 4px;
+        background: var(--blue);
+        color: #fff;
+        font-weight: 600;
+      }
+      .step .field {
+        margin: 0;
+      }
+      .step .big {
+        height: 54px;
+        font-size: 24px;
+        font-weight: 600;
+      }
+      .change {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 10px 14px 6px;
+        border-radius: 5px;
+        background: var(--green-tint);
+        color: var(--green);
+        font-weight: 500;
+      }
+      .change b {
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .change.due {
+        background: #fdf1dc;
+        color: var(--amber);
+      }
+      .split {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      .collect {
+        font-size: 18px;
+      }
+      .step .plain {
+        flex: none;
+      }
+      .step .plain kbd {
+        margin-left: 8px;
+      }
+
+      @media (max-width: 1240px) {
+        .bar {
+          flex-wrap: wrap;
+          gap: 0 20px;
+        }
+        .brand {
+          padding: 10px 0 4px;
+        }
+        .who {
+          padding: 8px 0 4px;
+        }
+        .tabs {
+          flex-basis: 100%;
+          order: 3;
+          overflow-x: auto;
+        }
+      }
+      @media (max-height: 720px) and (min-width: 961px) {
+        .display output {
+          font-size: 44px;
+        }
+        .block {
+          padding-block: 9px;
+        }
+        .pay {
+          padding-block: 9px 12px;
+        }
+        .primary {
+          height: 52px;
+        }
+      }
+      @media (max-width: 960px) {
+        html,
+        body {
+          height: auto;
+        }
+        .counter {
+          display: block;
+        }
+        .lines {
+          min-height: 250px;
+          overflow: visible;
+        }
+        .ruled {
+          min-height: 116px;
+        }
+        .money {
+          border: 0;
+          overflow: visible;
+        }
+        .pay {
+          position: sticky;
+          bottom: 0;
+          border-top: 1px solid var(--rule);
+          background: #fff;
+        }
+      }
+      @media (max-width: 680px) {
+        .bar,
+        .scan,
+        .keys {
+          padding-inline: 14px;
+        }
+        .who {
+          flex-wrap: wrap;
+          gap: 4px 16px;
+          margin: 0;
+        }
+        .tabs a {
+          padding-inline: 11px;
+        }
+        .keys span:last-child {
+          white-space: normal;
+        }
+        .matches li {
+          grid-template-columns: 1fr auto;
+          gap: 0 12px;
+        }
+        .matches span {
+          order: 2;
+        }
+        .matches b:last-child {
+          order: 1;
+        }
+        thead {
+          position: absolute;
+          clip-path: inset(50%);
+        }
+        table,
+        tbody {
+          display: block;
+        }
+        tbody tr {
+          display: grid;
+          grid-template-columns: 44px 1fr 1fr 104px;
+          padding: 8px 14px;
+          border-bottom: 1px solid var(--rule);
+        }
+        tbody td,
+        tbody td:first-child,
+        tbody td:nth-child(2),
+        tbody td:last-child {
+          width: auto;
+          height: auto;
+          padding: 4px 0;
+          border: 0;
+          text-align: left;
+        }
+        tbody td:nth-child(2) {
+          grid-column: 2 / 4;
+        }
+        tbody td:last-child {
+          grid-area: 1 / 4;
+          text-align: right;
+        }
+        tbody td:nth-child(3) {
+          display: none;
+        }
+        tbody td[data-label]::before {
+          display: block;
+          color: var(--muted);
+          content: attr(data-label);
+          font-size: 13px;
+        }
+        tbody td:nth-child(4) {
+          grid-column: 2;
+        }
+        tbody td:nth-child(6) {
+          text-align: right;
+        }
+        tr.on {
+          background: var(--tint);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar">
+      <span class="brand">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2 4h3l3 11h10l3-8H6M8 15l-1 3h11" />
+          <circle cx="9" cy="21" r="1" />
+          <circle cx="17" cy="21" r="1" />
+        </svg>
+        Department Store
+      </span>
+      <nav class="tabs" aria-label="Main menu">
+        <a href="#" aria-current="page">Billing</a>
+        <a href="#">Bills</a>
+        <a href="#">Purchases</a>
+        <a href="#">Catalog</a>
+        <a href="#">Stock</a>
+        <a href="#">Reports</a>
+      </nav>
+      <div class="who">
+        <span>Demo Cashier (Tiruppur)<small>Cashier</small></span>
+        <span>TPR Tiruppur<small>Branch</small></span>
+        <a href="#">Change password</a>
+        <button type="button">Log out</button>
+      </div>
+    </header>
+
+    <main class="counter">
+      <h1 class="sr-only">Billing</h1>
+      <section class="bill" aria-label="Items on this bill">
+        <div class="scan">
+          <label for="scan">Scan a barcode, or type the code or name <kbd>F2</kbd></label>
+          <div class="scan-box">
+            <svg viewBox="0 0 28 22" fill="#10213f" aria-hidden="true">
+              <path
+                d="M0 0h3v22H0zM5 0h1.5v22H5zM9 0h4v22H9zM15 0h1.5v22H15zM18.5 0h3v22h-3zM23 0h1.5v22H23zM26 0h2v22h-2z"
+              />
+            </svg>
+            <input
+              id="scan"
+              type="text"
+              placeholder="Enter code or item name…"
+              autocomplete="off"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="matches"
+              aria-describedby="scan-hint"
+            />
+            <ul id="matches" class="matches" role="listbox" aria-label="Matching items" hidden></ul>
+          </div>
+          <p id="scan-hint" class="hint" role="status"></p>
+        </div>
+
+        <div class="lines">
+          <div class="sheet">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">No.</th>
+                  <th scope="col">Item</th>
+                  <th scope="col">Price per pack</th>
+                  <th scope="col">Qty (packs)</th>
+                  <th scope="col">Discount on line (₹)</th>
+                  <th scope="col">Line total</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <div id="ruled" class="ruled"></div>
+            <div id="no-items" class="empty">
+              <svg viewBox="0 0 210 130" aria-hidden="true">
+                <path
+                  d="M38 24C58 2 96 16 124 11c34-6 66 2 74 32 7 28-2 62-34 73-28 10-48-4-78 1-34 6-66 1-76-26C1 66 16 46 38 24Z"
+                  fill="#dfe9fd"
+                />
+                <g
+                  fill="none"
+                  stroke="#1552d1"
+                  stroke-width="6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M51 22h15l20 62h57l13-47H71" />
+                  <path d="M86 84l-7 14h66" />
+                  <path d="M77 53h74M82 69h65M94 38l7 45M114 38v45M134 38l-7 45" stroke-width="4" />
+                  <circle cx="91" cy="112" r="6" fill="#fff" stroke-width="5" />
+                  <circle cx="134" cy="112" r="6" fill="#fff" stroke-width="5" />
+                </g>
+              </svg>
+              <strong>No items yet.</strong>
+              <p>Scan or type an item above.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="keys" aria-label="Keys on this screen">
+          <span><kbd>F2</kbd> Scan box</span>
+          <span><kbd>F4</kbd> Customer</span>
+          <span><kbd>F8</kbd> Pay</span>
+          <span><kbd>Esc</kbd> Clear bill</span>
+          <span>
+            Scan box empty: <kbd>↑</kbd><kbd>↓</kbd> choose a line <kbd class="next">+</kbd
+            ><kbd>−</kbd> quantity <kbd class="next">Delete</kbd> remove
+          </span>
+        </div>
+      </section>
+
+      <aside class="money" aria-label="Bill totals">
+        <div class="display">
+          <p>Total</p>
+          <output id="total" aria-live="polite"></output>
+          <p id="counts"></p>
+        </div>
+        <p id="saved" class="note" role="status" hidden></p>
+        <div class="block">
+          <dl>
+            <div>
+              <dt>Subtotal</dt>
+              <dd id="subtotal"></dd>
+            </div>
+            <div>
+              <dt>Discount</dt>
+              <dd id="discount"></dd>
+            </div>
+            <div>
+              <dt>Round-off</dt>
+              <dd id="rounding"></dd>
+            </div>
+          </dl>
+          <label class="check">
+            <input id="round" type="checkbox" /> Round the total to the nearest rupee
+          </label>
+        </div>
+        <div class="block">
+          <p class="field-title">Customer (optional) <kbd>F4</kbd></p>
+          <label class="field">
+            <span>Mobile number</span>
+            <b class="with-icon">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M6.6 2.5 10 3l1.4 5.2-2.6 2.1a14 14 0 0 0 5 5l2.1-2.6 5.2 1.4.4 3.3c.1 1.9-1.3 3.4-3.2 3.4C9.600 20.800 3.200 14.400 3.200 5.700c0-1.900 1.500-3.300 3.400-3.200Z"
+                />
+              </svg>
+              <input
+                id="phone"
+                type="tel"
+                placeholder="Enter mobile number…"
+                autocomplete="off"
+                aria-describedby="phone-hint"
+              />
+            </b>
+          </label>
+          <p id="phone-hint" class="hint" role="status"></p>
+          <label id="name-field" class="field" hidden>
+            <span>Customer name (optional)</span>
+            <input id="customer-name" type="text" autocomplete="off" maxlength="100" />
+          </label>
+        </div>
+        <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-text" hidden>
+          <p id="confirm-text"></p>
+          <div>
+            <button id="clear-yes" type="button" class="danger">Clear bill</button>
+            <button id="clear-no" type="button" class="plain">Cancel</button>
+          </div>
+        </div>
+        <div class="pay">
+          <p id="pay-hint" class="hint">Add items to the bill, then pay.</p>
+          <button id="pay" type="button" class="primary">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <path d="M2 10h20M6 15h4" />
+            </svg>
+            Pay <kbd>F8</kbd>
+          </button>
+        </div>
+      </aside>
+    </main>
+
+    <dialog id="step" aria-labelledby="step-title">
+      <div class="display">
+        <h2 id="step-title">To pay</h2>
+        <output id="to-pay"></output>
+      </div>
+      <div class="step">
+        <div id="modes" class="modes" role="radiogroup" aria-label="How it is paid">
+          <button type="button" role="radio" data-mode="cash">Cash</button>
+          <button type="button" role="radio" data-mode="upi">UPI</button>
+          <button type="button" role="radio" data-mode="card">Card</button>
+          <button type="button" role="radio" data-mode="split">Split</button>
+        </div>
+        <label id="cash-part" class="field">
+          <span>Cash received (₹)</span>
+          <input id="received" class="big" inputmode="decimal" autocomplete="off" />
+          <span class="hint">Leave blank when it is the exact amount.</span>
+        </label>
+        <p id="collect" class="collect" hidden></p>
+        <div id="split-part" class="split" hidden>
+          <label class="field"><span>Cash (₹)</span><input inputmode="decimal" /></label>
+          <label class="field"><span>UPI (₹)</span><input inputmode="decimal" /></label>
+          <label class="field"><span>Card (₹)</span><input inputmode="decimal" /></label>
+        </div>
+        <p id="change" class="change" aria-live="polite" hidden><span></span><b></b></p>
+        <button id="save" type="button" class="primary">Save and print <kbd>Enter</kbd></button>
+        <button id="back" type="button" class="plain">Back to the bill <kbd>Esc</kbd></button>
+        <p class="hint">Press ↑ ↓ to change how it is paid.</p>
+      </div>
+    </dialog>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      // code, name, price in rupees, packs in stock
+      const ITEMS = [
+        ['GRC001', 'Basmati rice 5 kg', 499, 49],
+        ['GRC002', 'Sona masoori rice 10 kg', 599, 22],
+        ['GRC003', 'Toor dal 1 kg', 172, 36],
+        ['GRC004', 'Moong dal 1 kg', 149, 28],
+        ['GRC005', 'Sugar 1 kg', 48, 84],
+        ['GRC006', 'Iodised salt 1 kg', 26, 96],
+        ['GRC007', 'Wheat flour (atta) 5 kg', 249, 31],
+        ['GRC008', 'Sunflower oil 1 l', 152, 57],
+        ['GRC009', 'Groundnut oil 1 l', 215, 18],
+        ['BEV001', 'Tea powder 250 g', 120, 40],
+        ['BEV002', 'Instant coffee 100 g', 289, 3],
+        ['BEV003', 'Cola 2 l', 90, 62],
+        ['PCR001', 'Bath soap 100 g', 42, 110],
+        ['PCR003', 'Toothpaste 150 g', 89, 45],
+        ['HSE001', 'Detergent powder 1 kg', 122, 33],
+        ['STN001', 'Notebook 200 pages', 55, 70],
+      ].map(([code, name, price, stock]) => ({ code, name, price: price * 100, stock }));
+      const item = (code) => ITEMS.find((entry) => entry.code === code);
+
+      const SAMPLE = [
+        ['GRC001', '1', ''],
+        ['GRC003', '2', ''],
+        ['GRC008', '2', '10.50'],
+        ['PCR001', '4', ''],
+        ['BEV003', '1', ''],
+      ];
+      let lines = [];
+      let selected = -1;
+      let matches = [];
+      let active = 0;
+      let mode = 'cash';
+      let billNo = 42;
+
+      const rupees = (paise) =>
+        '₹' + (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+      const paiseOf = (text) =>
+        /^\d+(\.\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text) * 100) : null;
+
+      /** A line's amounts, or what is wrong with it. */
+      function work(line) {
+        const packs = /^[1-9]\d*$/.test(line.qty.trim()) ? Number(line.qty) : null;
+        if (packs === null) return { problem: 'Enter a whole number of packs, like 2.' };
+        const off = line.off.trim() === '' ? 0 : paiseOf(line.off);
+        const gross = packs * line.item.price;
+        if (off === null)
+          return { packs, offProblem: true, problem: 'Write the discount in rupees, like 20.50.' };
+        if (off > gross)
+          return {
+            packs,
+            offProblem: true,
+            problem: 'The discount cannot be more than the line amount.',
+          };
+        return { packs, off, gross, total: gross - off };
+      }
+
+      function totals() {
+        const worked = lines.map(work);
+        const sum = (key) => worked.reduce((all, line) => all + (line[key] ?? 0), 0);
+        const exact = sum('total');
+        const total = $('round').checked ? Math.round(exact / 100) * 100 : exact;
+        return {
+          subtotal: sum('gross'),
+          off: sum('off'),
+          packs: sum('packs'),
+          total,
+          rounding: total - exact,
+          ready: lines.length > 0 && worked.every((line) => !line.problem),
+        };
+      }
+
+      /** Rewrites the amounts and messages, leaving the typed boxes alone. */
+      function refresh() {
+        [...$('rows').children].forEach((row, index) => {
+          const line = lines[index];
+          const result = work(line);
+          row.classList.toggle('on', index === selected);
+          row.toggleAttribute('aria-current', index === selected);
+          row.querySelector('.line-total').textContent = result.problem
+            ? '—'
+            : rupees(result.total);
+          row.querySelector('.qty').setAttribute('aria-invalid', !result.packs);
+          row.querySelector('.off').setAttribute('aria-invalid', !!result.offProblem);
+          const warn = row.querySelector('.warn');
+          const over = !result.problem && result.packs > line.item.stock;
+          warn.textContent =
+            result.problem ??
+            (over
+              ? `Only ${line.item.stock} in stock: the bill may be refused when it is saved.`
+              : '');
+          warn.className = `warn ${result.problem ? 'bad' : 'low'}`;
+          warn.hidden = warn.textContent === '';
+        });
+        const sum = totals();
+        $('total').textContent = rupees(sum.total);
+        $('total').classList.toggle('long', sum.total >= 10000000);
+        $('counts').textContent =
+          `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}, ${sum.packs} ${sum.packs === 1 ? 'pack' : 'packs'}`;
+        $('subtotal').textContent = rupees(sum.subtotal);
+        $('discount').textContent = (sum.off ? '−' : '') + rupees(sum.off);
+        $('rounding').textContent =
+          (sum.rounding > 0 ? '+' : sum.rounding < 0 ? '−' : '') + rupees(Math.abs(sum.rounding));
+        $('no-items').hidden = lines.length > 0;
+        $('ruled').hidden = lines.length === 0;
+        $('pay').disabled = !sum.ready;
+        $('pay-hint').hidden = lines.length > 0;
+      }
+
+      function draw() {
+        $('rows').innerHTML = lines
+          .map(
+            ({ item: { code, name, price, stock }, qty, off }, index) => `<tr data-index="${index}">
+              <td><span class="no">${index + 1}</span></td>
+              <td>
+                <p class="name">${name}</p>
+                <p class="about">Code ${code}<span>In stock: ${stock}</span></p>
+                <p class="warn" hidden></p>
+              </td>
+              <td>${rupees(price)}</td>
+              <td data-label="Qty (packs)"><input class="qty" inputmode="numeric" autocomplete="off" value="${qty}" aria-label="Quantity of ${name}" /></td>
+              <td data-label="Discount (₹)"><input class="off" inputmode="decimal" autocomplete="off" placeholder="0" value="${off}" aria-label="Discount on ${name}, in rupees" /></td>
+              <td class="line-total" data-label="Line total"></td>
+              <td><button type="button" class="remove" aria-label="Remove ${name} from the bill" title="Remove ${name} from the bill">
+                <svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13" /></svg>
+              </button></td>
+            </tr>`,
+          )
+          .join('');
+        refresh();
+        $('rows').children[selected]?.scrollIntoView({ block: 'nearest' });
+      }
+
+      function hint(problem) {
+        $('scan-hint').textContent =
+          problem ?? 'Enter adds the item. When several match, choose with ↑ ↓.';
+        $('scan-hint').classList.toggle('problem', problem !== undefined);
+      }
+
+      function drawMatches() {
+        $('matches').hidden = matches.length === 0;
+        $('scan').setAttribute('aria-expanded', matches.length > 0);
+        $('matches').innerHTML = matches
+          .map(
+            (entry, index) =>
+              `<li role="option" data-code="${entry.code}" aria-selected="${index === active}"><span>${entry.code}</span><b>${entry.name}</b><span>In stock: ${entry.stock}</span><b>${rupees(entry.price)}</b></li>`,
+          )
+          .join('');
+        $('matches').children[active]?.scrollIntoView({ block: 'nearest' });
+      }
+
+      function add(entry) {
+        const at = lines.findIndex((line) => line.item === entry);
+        if (at >= 0) lines[at].qty = String((work(lines[at]).packs ?? 0) + 1);
+        else lines.push({ item: entry, qty: '1', off: '' });
+        selected = at >= 0 ? at : lines.length - 1;
+        $('scan').value = '';
+        matches = [];
+        $('saved').hidden = true;
+        $('confirm').hidden = true;
+        hint();
+        drawMatches();
+        draw();
+      }
+
+      function remove(index) {
+        lines.splice(index, 1);
+        selected = Math.min(Math.max(index - 1, 0), lines.length - 1);
+        draw();
+        $('scan').focus();
+      }
+
+      function clearBill() {
+        lines = [];
+        selected = -1;
+        $('round').checked = false;
+        $('phone').value = '';
+        $('customer-name').value = '';
+        $('confirm').hidden = true;
+        customer();
+        draw();
+      }
+
+      function customer() {
+        const digits = $('phone').value.replace(/\D/g, '');
+        const whole = /^[6-9]\d{9}$/.test(digits);
+        const known = digits === '9876543210';
+        $('name-field').hidden = !whole || known;
+        $('phone-hint').textContent =
+          digits === ''
+            ? 'Leave blank for a walk-in customer.'
+            : known
+              ? 'Returning customer: Lakshmi'
+              : whole
+                ? 'New customer: added when the bill is saved.'
+                : 'Enter a 10-digit mobile number, like 98765 43210.';
+      }
+
+      const splitBoxes = [...$('split-part').querySelectorAll('input')];
+
+      function payment() {
+        const due = totals().total;
+        const received = $('received').value.trim() === '' ? due : paiseOf($('received').value);
+        const parts = splitBoxes.map((box) => (box.value.trim() === '' ? 0 : paiseOf(box.value)));
+        const left = parts.includes(null) ? null : due - parts.reduce((a, b) => a + b, 0);
+        $('to-pay').textContent = rupees(due);
+        for (const button of $('modes').children)
+          button.setAttribute('aria-checked', button.dataset.mode === mode);
+        $('cash-part').hidden = mode !== 'cash';
+        $('split-part').hidden = mode !== 'split';
+        $('collect').hidden = mode !== 'upi' && mode !== 'card';
+        $('collect').textContent =
+          `Collect ${rupees(due)} by ${mode === 'upi' ? 'UPI' : 'card'}, then press Enter.`;
+        let label = '';
+        let amount = 0;
+        let ok = true;
+        if (mode === 'cash') {
+          ok = received !== null && received >= due;
+          if (ok && received > due) [label, amount] = ['Give change', received - due];
+          if (received !== null && received < due)
+            [label, amount] = ['Still to pay', due - received];
+        } else if (mode === 'split') {
+          ok = left === 0;
+          if (left !== null && left !== 0)
+            [label, amount] = [left > 0 ? 'Still to pay' : 'Paid too much by', Math.abs(left)];
+          if (left === 0) label = 'Paid in full';
+        }
+        $('change').hidden = label === '';
+        $('change').classList.toggle('due', !ok);
+        $('change').children[0].textContent = label;
+        $('change').children[1].textContent = amount ? rupees(amount) : '';
+        $('save').disabled = !ok;
+        return { ok, change: mode === 'cash' && ok ? received - due : 0 };
+      }
+
+      function choose(next) {
+        mode = next;
+        payment();
+        (mode === 'cash' ? $('received') : mode === 'split' ? splitBoxes[0] : $('save')).focus();
+      }
+
+      function openPayment() {
+        if (!totals().ready || $('step').open) return;
+        for (const box of [$('received'), ...splitBoxes]) box.value = '';
+        $('confirm').hidden = true;
+        $('step').showModal();
+        choose('cash');
+      }
+
+      function save() {
+        const { ok, change } = payment();
+        if (!ok) return;
+        const number = `TPR/26-27/${String(++billNo).padStart(6, '0')}`;
+        $('step').close();
+        clearBill();
+        $('saved').textContent =
+          `Bill ${number} saved.` + (change ? ` Give change: ${rupees(change)}.` : '');
+        $('saved').hidden = false;
+      }
+
+      $('scan').addEventListener('input', () => {
+        const text = $('scan').value.trim().toLowerCase();
+        matches =
+          text.length >= 2 && /[a-z]/.test(text)
+            ? ITEMS.filter((entry) => `${entry.name} ${entry.code}`.toLowerCase().includes(text))
+            : [];
+        active = 0;
+        hint();
+        drawMatches();
+      });
+      $('scan').addEventListener('keydown', (event) => {
+        const { key } = event;
+        const text = $('scan').value.trim();
+        if (key === 'Enter') {
+          const found = item(text.toUpperCase()) ?? matches[active];
+          if (found) add(found);
+          else if (text) hint(`No active item matches "${text}".`);
+        } else if (matches.length && (key === 'ArrowDown' || key === 'ArrowUp')) {
+          active = Math.min(
+            Math.max(active + (key === 'ArrowDown' ? 1 : -1), 0),
+            matches.length - 1,
+          );
+          drawMatches();
+        } else if (matches.length && key === 'Escape') {
+          matches = [];
+          drawMatches();
+        } else if (text === '' && lines.length && (key === '+' || key === '-')) {
+          const packs = (work(lines[selected]).packs ?? 0) + (key === '+' ? 1 : -1);
+          if (packs >= 1) lines[selected].qty = String(packs);
+          draw();
+        } else if (text === '' && lines.length && key === 'Delete') {
+          remove(selected);
+        } else if (text === '' && lines.length && (key === 'ArrowDown' || key === 'ArrowUp')) {
+          selected = Math.min(
+            Math.max(selected + (key === 'ArrowDown' ? 1 : -1), 0),
+            lines.length - 1,
+          );
+          draw();
+        } else if (text === '' && lines.length && key === 'Escape') {
+          $('confirm-text').textContent =
+            `Clear this bill (${lines.length} ${lines.length === 1 ? 'line' : 'lines'})? Nothing is saved.`;
+          $('confirm').hidden = false;
+          $('clear-yes').focus();
+        } else return;
+        event.preventDefault();
+      });
+      $('matches').addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        const row = event.target.closest('li');
+        if (row) add(item(row.dataset.code));
+      });
+
+      const indexOf = (target) => Number(target.closest('tr').dataset.index);
+      $('rows').addEventListener('input', ({ target }) => {
+        lines[indexOf(target)][target.className] = target.value;
+        refresh();
+      });
+      $('rows').addEventListener('focusin', ({ target }) => {
+        selected = indexOf(target);
+        refresh();
+      });
+      $('rows').addEventListener('click', ({ target }) => {
+        if (target.closest('.remove')) return remove(indexOf(target));
+        selected = indexOf(target);
+        refresh();
+        if (target.tagName !== 'INPUT') $('scan').focus();
+      });
+
+      $('round').addEventListener('change', refresh);
+      $('phone').addEventListener('input', customer);
+      $('clear-yes').addEventListener('click', () => {
+        clearBill();
+        $('scan').focus();
+      });
+      $('clear-no').addEventListener('click', () => {
+        $('confirm').hidden = true;
+        $('scan').focus();
+      });
+      $('pay').addEventListener('click', openPayment);
+      $('back').addEventListener('click', () => $('step').close());
+      $('save').addEventListener('click', save);
+      $('step').addEventListener('close', () => $('scan').focus());
+      $('step').addEventListener('input', payment);
+      $('modes').addEventListener('click', ({ target }) => {
+        if (target.dataset.mode) choose(target.dataset.mode);
+      });
+      $('step').addEventListener('keydown', (event) => {
+        const order = ['cash', 'upi', 'card', 'split'];
+        const way = { ArrowDown: 1, ArrowUp: 3 }[event.key];
+        if (way) choose(order[(order.indexOf(mode) + way) % 4]);
+        else if (event.key === 'Enter' && event.target.tagName !== 'BUTTON') save();
+        else return;
+        event.preventDefault();
+      });
+      window.addEventListener('keydown', (event) => {
+        const paying = $('step').open;
+        if (event.key === 'F2') {
+          if (paying) $('step').close();
+          $('scan').focus();
+        } else if (event.key === 'F4') {
+          if (!paying) $('phone').focus();
+        } else if (event.key === 'F8') openPayment();
+        else return;
+        event.preventDefault();
+      });
+      for (const link of document.querySelectorAll('.bar a'))
+        link.addEventListener('click', (event) => event.preventDefault());
+
+      if (location.hash !== '#empty') {
+        lines = SAMPLE.map(([code, qty, off]) => ({ item: item(code), qty, off }));
+        selected = lines.length - 1;
+      }
+      hint();
+      customer();
+      draw();
+      $('scan').focus();
+      if (location.hash === '#pay') openPayment();
+    </script>
+  </body>
+</html>
