@@ -1,5 +1,5 @@
 import { formatPaise, normalisePhone, type CreateBillInput } from '@ds/shared';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { useCreateBill } from '../../bills/mutations';
@@ -14,6 +14,8 @@ import { BillLinesTable } from './BillLinesTable';
 import { CustomerField } from './CustomerField';
 import { countsText, linesText, signedPaise } from './figures';
 import { keepsKey, keyReusedMessage, newIdempotencyKey } from './idempotencyKey';
+import { PanelResizer } from './PanelResizer';
+import { clampPanelWidth, keepPanelWidth, PANEL_MAX, readPanelWidth } from './panelWidth';
 import { PaymentStep } from './PaymentStep';
 import { draftForPayMode, EMPTY_PAYMENTS, summarizePayments, type PayMode } from './payments';
 import { TotalPanel } from './TotalPanel';
@@ -86,6 +88,8 @@ export function BillingPage() {
   const [paymentProblem, setPaymentProblem] = useState<string | null>(null);
   // One key per draft, sent with every save of it, so a retry cannot make a second bill (D-35)
   const [idempotencyKey, setIdempotencyKey] = useState(() => newIdempotencyKey());
+  // How wide this PC's total panel is: the cashier may narrow it for a wider bill
+  const [panelWidth, setPanelWidth] = useState(() => readPanelWidth());
   // The short lines of the last refused save; shown only until the lines change
   const [shortage, setShortage] = useState<{
     lines: DraftLine[];
@@ -117,6 +121,17 @@ export function BillingPage() {
   const selectedLine = lines.find((line) => line.key === selectedKey);
 
   const focusPicker = () => pickerRef.current?.focus();
+
+  const changePanelWidth = (wanted: number) => {
+    const width = clampPanelWidth(wanted);
+    setPanelWidth(width);
+    keepPanelWidth(width);
+  };
+
+  const resetPanel = () => {
+    changePanelWidth(PANEL_MAX);
+    focusPicker();
+  };
 
   const clearBill = () => {
     bill.reset();
@@ -262,7 +277,8 @@ export function BillingPage() {
     <div className="counter-look lg:h-full [&_kbd]:font-counter">
       <div
         inert={paying}
-        className="relative flex flex-col lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_21.75rem]"
+        style={{ '--total-panel': `${panelWidth}px` } as CSSProperties}
+        className="relative flex flex-col lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_var(--total-panel)]"
       >
         <h1 className="sr-only">{t('billing.title')}</h1>
 
@@ -320,8 +336,19 @@ export function BillingPage() {
               <StripKey keys={['+', '−']}>{t('billing.strip.quantity')}</StripKey>
               <StripKey keys={[t('billing.keyDelete')]}>{t('billing.strip.remove')}</StripKey>
             </span>
+            {panelWidth !== PANEL_MAX && (
+              <button
+                type="button"
+                onClick={resetPanel}
+                className="ml-auto rounded-sm whitespace-nowrap text-blue-700 underline underline-offset-2 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 max-lg:hidden"
+              >
+                {t('billing.layout.reset')}
+              </button>
+            )}
           </p>
         </section>
+
+        <PanelResizer width={panelWidth} onWidth={changePanelWidth} onReset={resetPanel} />
 
         <aside
           aria-label={t('billing.totalsLabel')}

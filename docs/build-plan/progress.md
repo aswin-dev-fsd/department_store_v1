@@ -462,3 +462,10 @@ Tasks 7.4–7.6 wait for PD-03, so the user asked to run the gate on Tasks 7.1�
 - **Checked in the browser** on the dev app at 1366×768, 1366×620, 1920×1080, 1024×768, 820 px and 400 px: adding by name and code, 14 lines, over-stock and wrong-discount messages, F8 with change, split, Esc back, Esc-to-clear; Bills and New purchase under the new bar.
 - **Found and fixed during that check:** at 1024 px the fixed columns left no room for item names, so the table now switches layout by its own width, not the window's.
 - **Not checked:** saving a bill (it would write to the dev database), so the green saved message and printing were not re-run; the Admin's menu in the new bar.
+
+**Adjustable total panel on the billing screen (2026-12-15), at the user's request, with the limits they approved:** front end only.
+- **Width:** 348 px stays the normal and widest; the cashier can narrow it to 280 px, which gives the bill up to 68 px more. Drag the edge between the two panels, or Tab to it and press ← → (8 px a press). Below 1024 px the panels are stacked and there is nothing to resize.
+- **Kept** in that browser (`localStorage`, `ds.billing.totalPanelWidth`), so it survives a reload and another login on the same PC. **Reset layout** in the key strip (shown only when the width was changed) or a double-click on the edge puts it back.
+- **The total always fits on one line:** its size now follows the panel's width and the number of digits; at the normal width it looks the same as before.
+- **Tests:** 5 new (limits; kept, reset, wrong and blocked storage). Frontend types, lint, `check:i18n`, Prettier, 328 frontend tests and a production build (649.1 kB JS) pass.
+- **Checked in the browser:** drag to both limits, reload, both resets, arrow keys, the cursor staying in the scan box after a drag, totals up to ₹49,89,501.00, the payment step and the clear question at 280 px; 1024 px and 820 px wide. Not checked: a touch screen.
