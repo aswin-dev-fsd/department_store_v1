@@ -5,7 +5,8 @@ import { useLogout } from '../auth/mutations';
 import { useMe } from '../auth/queries';
 import type { MessageKey } from '../i18n/en';
 import { t } from '../i18n/t';
-import { Button, ErrorAlert } from './ui';
+import { CartIcon } from './icons';
+import { ErrorAlert } from './ui';
 
 interface NavItem {
   to: string;
@@ -25,9 +26,13 @@ const NAV_ITEMS: readonly NavItem[] = [
   { to: '/reports/all', label: 'nav.reports', permission: 'report:all' },
 ];
 
-const linkStyle = 'rounded-md px-2 py-2 underline-offset-4 hover:underline';
+const linkStyle =
+  'rounded-sm underline underline-offset-3 hover:text-navy-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
-/** Header (who, where, log out) and navigation around every logged-in screen. */
+/**
+ * The navy top bar (who, where, log out) with the main menu as tabs, around every logged-in
+ * screen. Below 1280px the tabs take a row of their own.
+ */
 export function AppShell() {
   const me = useMe().data;
   const logout = useLogout();
@@ -46,19 +51,30 @@ export function AppShell() {
 
   return (
     <div
-      className={`min-h-screen bg-slate-50 text-slate-900 ${counter ? 'lg:flex lg:h-screen lg:flex-col' : ''}`}
+      className={`min-h-screen text-slate-900 ${counter ? 'bg-counter lg:flex lg:h-screen lg:flex-col' : 'bg-slate-50'}`}
     >
-      <header className="shrink-0 border-b border-slate-200 bg-white print:hidden">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-1">
-          <span className="text-lg font-semibold">{t('app.name')}</span>
+      <header className="shrink-0 bg-navy font-counter text-white print:hidden">
+        <div className="flex min-h-13.5 flex-wrap items-end gap-x-7 px-5 max-xl:gap-x-5">
+          <span className="flex items-center gap-2.5 self-center text-xl font-semibold whitespace-nowrap max-xl:py-2">
+            <CartIcon className="size-7" />
+            {t('app.name')}
+          </span>
           {links.length > 0 && (
-            <nav aria-label={t('nav.main')} className="flex gap-1">
+            <nav
+              aria-label={t('nav.main')}
+              className="flex gap-0.5 max-xl:order-last max-xl:basis-full max-xl:overflow-x-auto max-xl:[scrollbar-width:none]"
+            >
               {links.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  // The open screen's tab takes the colour of the page below, so the two join up
                   className={({ isActive }) =>
-                    `${linkStyle} ${isActive ? 'font-semibold text-blue-800 underline' : 'text-slate-800'}`
+                    `rounded-t-md px-3.5 pt-2.5 pb-2 whitespace-nowrap focus-visible:outline-3 focus-visible:-outline-offset-3 ${
+                      isActive
+                        ? `font-semibold text-navy focus-visible:outline-blue-700 ${counter ? 'bg-counter' : 'bg-slate-50'}`
+                        : 'text-slate-200 hover:bg-navy-light hover:text-white focus-visible:outline-white'
+                    }`
                   }
                 >
                   {t(item.label)}
@@ -66,35 +82,47 @@ export function AppShell() {
               ))}
             </nav>
           )}
-          <div className="ml-auto flex flex-wrap items-center gap-x-4 text-sm">
-            <span>
-              {me.user.fullName} · {t(`role.${me.user.role}`)}
+          <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1 self-center py-1 text-sm leading-tight">
+            <span title={me.user.fullName}>
+              <span className="block max-w-48 truncate">{me.user.fullName}</span>
+              <span className="text-[0.8125rem] text-navy-soft">{t(`role.${me.user.role}`)}</span>
             </span>
             {branch && (
-              <span>{t('shell.branch', { branch: `${branch.code} — ${branch.name}` })}</span>
-            )}
-            {!setupPending && me.branches.length > 1 && (
-              <Link to="/select-branch" className={`${linkStyle} text-blue-800`}>
-                {t('shell.changeBranch')}
-              </Link>
+              <span title={branch.name}>
+                <span className="block max-w-40 truncate">
+                  {branch.code} {branch.name}
+                </span>
+                {!setupPending && me.branches.length > 1 ? (
+                  <Link to="/select-branch" className={`${linkStyle} text-[0.8125rem]`}>
+                    {t('shell.changeBranch')}
+                  </Link>
+                ) : (
+                  <span className="text-[0.8125rem] text-navy-soft">{t('shell.branch')}</span>
+                )}
+              </span>
             )}
             {!me.user.mustChangePassword && (
-              <Link to="/change-password" className={`${linkStyle} text-blue-800`}>
+              <Link to="/change-password" className={linkStyle}>
                 {t('shell.changePassword')}
               </Link>
             )}
-            <Button variant="secondary" disabled={logout.isPending} onClick={() => logout.mutate()}>
+            <button
+              type="button"
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+              className="h-9 rounded-md border border-navy-soft/50 px-3.5 hover:bg-navy-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-70"
+            >
               {logout.isPending ? t('shell.loggingOut') : t('shell.logout')}
-            </Button>
+            </button>
           </div>
         </div>
         {logout.isError && (
-          <div className="px-4 pb-2">
+          <div className="px-5 pb-2">
             <ErrorAlert>{errorMessage(logout.error)}</ErrorAlert>
           </div>
         )}
       </header>
-      <main className={counter ? 'px-3 py-3 lg:min-h-0 lg:flex-1 lg:overflow-hidden' : 'px-4 py-4'}>
+      <main className={counter ? 'lg:min-h-0 lg:flex-1' : 'px-4 py-4'}>
         <Outlet />
       </main>
     </div>

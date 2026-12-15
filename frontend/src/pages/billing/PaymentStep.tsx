@@ -2,6 +2,7 @@ import { formatPaise } from '@ds/shared';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { Button, ErrorAlert, KeyHint, TextField } from '../../components/ui';
 import { t } from '../../i18n/t';
+import { BigButton } from './BigButton';
 import { PaymentPanel } from './PaymentPanel';
 import {
   draftForPayMode,
@@ -11,6 +12,7 @@ import {
   type PaymentSummary,
   type PayMode,
 } from './payments';
+import { TotalPanel } from './TotalPanel';
 
 interface PaymentStepProps {
   /** How the bill is paid; the screen keeps it, so it survives closing the step. */
@@ -92,111 +94,108 @@ export function PaymentStep({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 print:hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/55 p-3 print:hidden">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onKeyDown={onKeyDown}
-        className="flex max-h-full w-full max-w-md flex-col gap-4 overflow-auto rounded-lg bg-white p-5 shadow-xl"
+        className="flex max-h-full w-full max-w-113 flex-col overflow-auto rounded-lg bg-white shadow-xl"
       >
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-semibold">
-            {t('billing.pay.toPay')}
-          </h2>
-          <p className="text-3xl font-semibold tabular-nums">{formatPaise(totalPaise)}</p>
-        </div>
+        <TotalPanel
+          label={<h2 id={titleId}>{t('billing.pay.toPay')}</h2>}
+          amountPaise={totalPaise}
+        />
 
-        <div
-          role="radiogroup"
-          aria-label={t('billing.pay.modeLabel')}
-          className="grid grid-cols-4 gap-2"
-        >
-          {PAY_MODES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={mode === option}
-              onClick={() => choose(option)}
-              className={`h-11 rounded-md border text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-                mode === option
-                  ? 'border-blue-700 bg-blue-50 text-blue-900'
-                  : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
-              }`}
-            >
-              {t(modeLabel[option])}
-            </button>
-          ))}
-        </div>
-
-        {mode === 'cash' && (
-          <div ref={receivedRef} className="flex flex-col gap-3">
-            <TextField
-              label={t('billing.pay.received')}
-              hint={t('billing.pay.receivedHint')}
-              error={summary.tenderedProblem ?? undefined}
-              inputMode="decimal"
-              autoComplete="off"
-              value={draft.tendered}
-              onChange={(event) => onChange({ ...draft, tendered: event.target.value })}
-              className="text-xl"
-            />
-            {summary.changePaise !== null && (
-              <p
-                aria-live="polite"
-                className="flex items-baseline justify-between rounded-md bg-green-50 px-3 py-2 text-green-900"
-              >
-                <span className="font-medium">{t('billing.pay.giveChange')}</span>
-                <span className="text-3xl font-semibold tabular-nums">
-                  {formatPaise(summary.changePaise)}
-                </span>
-              </p>
-            )}
-          </div>
-        )}
-        {(mode === 'upi' || mode === 'card') && (
-          <p className="rounded-md bg-slate-100 px-3 py-3 text-base">
-            {t(mode === 'upi' ? 'billing.pay.collectUpi' : 'billing.pay.collectCard', {
-              amount: formatPaise(totalPaise),
-            })}
-          </p>
-        )}
-        {mode === 'split' && (
-          <div data-split>
-            <PaymentPanel
-              panelRef={splitRef}
-              showTitle={false}
-              draft={draft}
-              summary={summary}
-              totalPaise={totalPaise}
-              onChange={onChange}
-              problem={null}
-            />
-          </div>
-        )}
-
-        {problem && <ErrorAlert>{problem}</ErrorAlert>}
-        {saveError && <ErrorAlert>{saveError}</ErrorAlert>}
-
-        <div className="flex flex-col gap-2">
-          <Button
-            data-save
-            disabled={!canSave}
-            onClick={onSave}
-            aria-keyshortcuts="Enter"
-            className="h-12 text-lg"
+        <div className="flex flex-col gap-4 px-5.5 py-4.5">
+          <div
+            role="radiogroup"
+            aria-label={t('billing.pay.modeLabel')}
+            className="grid grid-cols-4 divide-x divide-counter-rule rounded-md border border-counter-edge"
           >
-            {saving ? t('billing.saving') : t('billing.pay.saveAndPrint')}
-            <KeyHint onPrimary>{t('billing.pay.keyEnter')}</KeyHint>
-          </Button>
-          <Button variant="secondary" onClick={onClose} aria-keyshortcuts="Escape">
-            {t('billing.pay.back')}
-            <KeyHint>{t('billing.keyClear')}</KeyHint>
-          </Button>
+            {PAY_MODES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={mode === option}
+                onClick={() => choose(option)}
+                className={`h-11.5 text-base first:rounded-l-[5px] last:rounded-r-[5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+                  mode === option
+                    ? 'bg-blue-700 font-semibold text-white'
+                    : 'bg-white font-medium hover:bg-slate-100'
+                }`}
+              >
+                {t(modeLabel[option])}
+              </button>
+            ))}
+          </div>
+
+          {mode === 'cash' && (
+            <div ref={receivedRef} className="flex flex-col gap-3">
+              <TextField
+                label={t('billing.pay.received')}
+                hint={t('billing.pay.receivedHint')}
+                error={summary.tenderedProblem ?? undefined}
+                inputMode="decimal"
+                autoComplete="off"
+                value={draft.tendered}
+                onChange={(event) => onChange({ ...draft, tendered: event.target.value })}
+                className="h-13! text-2xl! font-semibold"
+              />
+              {summary.changePaise !== null && (
+                <p
+                  aria-live="polite"
+                  className="flex items-baseline justify-between rounded-md bg-green-100 px-3.5 pt-2.5 pb-1.5 text-green-900"
+                >
+                  <span className="font-medium">{t('billing.pay.giveChange')}</span>
+                  <span className="text-3xl font-semibold">{formatPaise(summary.changePaise)}</span>
+                </p>
+              )}
+            </div>
+          )}
+          {(mode === 'upi' || mode === 'card') && (
+            <p className="text-lg">
+              {t(mode === 'upi' ? 'billing.pay.collectUpi' : 'billing.pay.collectCard', {
+                amount: formatPaise(totalPaise),
+              })}
+            </p>
+          )}
+          {mode === 'split' && (
+            <div data-split>
+              <PaymentPanel
+                panelRef={splitRef}
+                showTitle={false}
+                draft={draft}
+                summary={summary}
+                totalPaise={totalPaise}
+                onChange={onChange}
+                problem={null}
+              />
+            </div>
+          )}
+
+          {problem && <ErrorAlert>{problem}</ErrorAlert>}
+          {saveError && <ErrorAlert>{saveError}</ErrorAlert>}
+
+          <div className="flex flex-col gap-3">
+            <BigButton
+              data-save
+              disabled={!canSave}
+              onClick={onSave}
+              aria-keyshortcuts="Enter"
+              keyHint={t('billing.pay.keyEnter')}
+            >
+              {saving ? t('billing.saving') : t('billing.pay.saveAndPrint')}
+            </BigButton>
+            <Button variant="secondary" onClick={onClose} aria-keyshortcuts="Escape">
+              {t('billing.pay.back')}
+              <KeyHint>{t('billing.keyClear')}</KeyHint>
+            </Button>
+          </div>
+          <p className="text-sm text-counter-muted">{t('billing.pay.keysHelp')}</p>
         </div>
-        <p className="text-sm text-slate-600">{t('billing.pay.keysHelp')}</p>
       </div>
     </div>
   );

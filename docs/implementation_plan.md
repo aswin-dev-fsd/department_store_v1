@@ -114,7 +114,7 @@ frontend/src/pages/<feature>/, frontend/src/i18n/en.ts
 | Workspace | Packages |
 |---|---|
 | Backend / database | express, helmet, cors, cookie-parser, express-rate-limit, bcrypt, zod, drizzle-orm, drizzle-kit, pg, dotenv, pino, pino-http, csv-parse, tsx, typescript, vitest, supertest |
-| Frontend | react, react-dom, react-router-dom, @tanstack/react-query, vite, @vitejs/plugin-react, tailwindcss, @tailwindcss/vite |
+| Frontend | react, react-dom, react-router-dom, @tanstack/react-query, vite, @vitejs/plugin-react, tailwindcss, @tailwindcss/vite, @fontsource-variable/anek-tamil (added 2026-12-15) |
 | Repo tooling | eslint, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, prettier |
 
 `@types/*` packages for any approved package count as approved (D-29). The i18n dictionary is a small in-house `t()` function, with no package.

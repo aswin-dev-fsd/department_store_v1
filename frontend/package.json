@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@ds/shared": "*",
+    "@fontsource-variable/anek-tamil": "5.3.1",
     "@tanstack/react-query": "5.104.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",

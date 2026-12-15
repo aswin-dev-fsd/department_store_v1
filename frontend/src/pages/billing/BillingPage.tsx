@@ -5,14 +5,18 @@ import { errorMessage } from '../../api/errors';
 import { useCreateBill } from '../../bills/mutations';
 import { ConfirmBar } from '../../components/ConfirmBar';
 import { ItemPicker } from '../../components/ItemPicker';
-import { Button, ErrorAlert, KeyHint, Notice } from '../../components/ui';
+import { CardIcon } from '../../components/icons';
+import { ErrorAlert, KeyHint } from '../../components/ui';
 import { t } from '../../i18n/t';
 import { printReceipt } from '../../print/printReceipt';
+import { BigButton } from './BigButton';
 import { BillLinesTable } from './BillLinesTable';
 import { CustomerField } from './CustomerField';
+import { countsText, linesText, signedPaise } from './figures';
 import { keepsKey, keyReusedMessage, newIdempotencyKey } from './idempotencyKey';
 import { PaymentStep } from './PaymentStep';
 import { draftForPayMode, EMPTY_PAYMENTS, summarizePayments, type PayMode } from './payments';
+import { TotalPanel } from './TotalPanel';
 import { keyOfItem, moveSelection, packsOf, useBillDraft, type DraftLine } from './useBillDraft';
 
 /** Item id → packs available, read from an INSUFFICIENT_STOCK refusal's details. */
@@ -27,12 +31,25 @@ function shortagesOf(details: unknown): Map<number, number> {
   return shortages;
 }
 
-/** One key of the strip along the bottom: the key, then what it does. */
-function StripKey({ keyName, children }: { keyName: string; children: ReactNode }) {
+/** One entry of the strip along the bottom: the key (or keys), then what it does. */
+function StripKey({ keys, children }: { keys: string[]; children: ReactNode }) {
   return (
-    <span className="whitespace-nowrap">
-      <KeyHint>{keyName}</KeyHint> {children}
+    <span className="inline-flex items-center gap-1 whitespace-nowrap [&_kbd]:ml-0 [&_kbd]:min-w-6.5 [&_kbd]:justify-center [&_kbd]:bg-white">
+      {keys.map((key) => (
+        <KeyHint key={key}>{key}</KeyHint>
+      ))}
+      <span className="ml-0.5">{children}</span>
     </span>
+  );
+}
+
+/** One figure of the total: what it is, then the amount. */
+function Sum({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex justify-between">
+      <dt className="text-counter-muted">{label}</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
   );
 }
 
@@ -242,17 +259,19 @@ export function BillingPage() {
   }, [paying]);
 
   return (
-    <>
+    <div className="counter-look lg:h-full [&_kbd]:font-counter">
       <div
         inert={paying}
-        className="flex flex-col gap-3 lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem]"
+        className="relative flex flex-col lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_21.75rem]"
       >
         <h1 className="sr-only">{t('billing.title')}</h1>
 
-        <section aria-label={t('billing.linesCaption')} className="flex min-h-0 flex-col gap-3">
+        <section aria-label={t('billing.linesCaption')} className="flex min-h-0 flex-col">
           {/* Its own layer above the grid, so the match list covers the grid's sticky header */}
-          <div className="relative z-20 rounded-lg border border-slate-200 bg-white p-3">
+          <div className="relative z-20 px-5 pt-3.5 pb-3 max-md:px-3.5">
             <ItemPicker
+              counter
+              placeholder={t('billing.pickerPlaceholder')}
               keyHint={t('billing.keySearch')}
               inputRef={pickerRef}
               label={t('billing.pickerLabel')}
@@ -267,8 +286,12 @@ export function BillingPage() {
               }}
             />
           </div>
-          {shortages && <ErrorAlert>{t('billing.short')}</ErrorAlert>}
-          <div className="min-h-64 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white">
+          {shortages && (
+            <div className="px-5 pb-3 max-md:px-3.5">
+              <ErrorAlert>{t('billing.short')}</ErrorAlert>
+            </div>
+          )}
+          <div className="min-h-64 flex-1 overflow-auto border-t border-counter-rule bg-white">
             <BillLinesTable
               lines={lines}
               summaries={bill.summary.lines}
@@ -285,114 +308,116 @@ export function BillingPage() {
           </div>
           <p
             aria-label={t('billing.strip.label')}
-            className="flex flex-wrap gap-x-5 gap-y-1 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-700"
+            className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-counter-rule px-5 py-2 text-sm text-counter-muted max-md:px-3.5"
           >
-            <StripKey keyName={t('billing.keySearch')}>{t('billing.strip.search')}</StripKey>
-            <StripKey keyName={t('billing.keyCustomer')}>{t('billing.strip.customer')}</StripKey>
-            <StripKey keyName={t('billing.keyPayment')}>{t('billing.strip.pay')}</StripKey>
-            <StripKey keyName={t('billing.keyClear')}>{t('billing.strip.clear')}</StripKey>
-            <span>{t('billing.strip.lines')}</span>
+            <StripKey keys={[t('billing.keySearch')]}>{t('billing.strip.search')}</StripKey>
+            <StripKey keys={[t('billing.keyCustomer')]}>{t('billing.strip.customer')}</StripKey>
+            <StripKey keys={[t('billing.keyPayment')]}>{t('billing.strip.pay')}</StripKey>
+            <StripKey keys={[t('billing.keyClear')]}>{t('billing.strip.clear')}</StripKey>
+            <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+              <span>{t('billing.strip.whenEmpty')}</span>
+              <StripKey keys={['↑', '↓']}>{t('billing.strip.choose')}</StripKey>
+              <StripKey keys={['+', '−']}>{t('billing.strip.quantity')}</StripKey>
+              <StripKey keys={[t('billing.keyDelete')]}>{t('billing.strip.remove')}</StripKey>
+            </span>
           </p>
         </section>
 
         <aside
           aria-label={t('billing.totalsLabel')}
-          className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 lg:min-h-0 lg:overflow-auto"
+          className="flex min-h-0 flex-col border-counter-rule bg-white lg:border-l"
         >
-          {saved && (
-            <Notice>
-              {saved.changePaise === null
-                ? t('billing.saved', { billNo: saved.billNo })
-                : t('billing.savedChange', {
-                    billNo: saved.billNo,
-                    change: formatPaise(saved.changePaise),
-                  })}{' '}
-              <button
-                type="button"
-                onClick={() => reprint(saved.id)}
-                className="font-medium text-blue-800 underline underline-offset-2"
-              >
-                {t('billing.reprint')}
-              </button>
-            </Notice>
-          )}
-          {printError && <ErrorAlert>{printError}</ErrorAlert>}
+          <TotalPanel
+            live
+            label={t('billing.total')}
+            amountPaise={totals?.totalPaise ?? 0}
+            note={countsText(lines.length, packsOf(lines))}
+          />
 
-          <div>
-            <p className="text-sm text-slate-600">{t('billing.total')}</p>
-            <p aria-live="polite" className="text-5xl leading-tight font-semibold tabular-nums">
-              {formatPaise(totals?.totalPaise ?? 0)}
-            </p>
-            <p className="text-sm text-slate-600">
-              {t('billing.counts', { lines: lines.length, packs: packsOf(lines) })}
-            </p>
+          {/* Scrolls on its own when a screen is short, so the total and Pay always stay in view */}
+          <div className="min-h-0 flex-1 lg:overflow-auto">
+            {saved && (
+              <p role="status" className="bg-green-100 px-5.5 py-2.5 font-medium text-green-900">
+                {saved.changePaise === null
+                  ? t('billing.saved', { billNo: saved.billNo })
+                  : t('billing.savedChange', {
+                      billNo: saved.billNo,
+                      change: formatPaise(saved.changePaise),
+                    })}{' '}
+                <button
+                  type="button"
+                  onClick={() => reprint(saved.id)}
+                  className="rounded-sm underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  {t('billing.reprint')}
+                </button>
+              </p>
+            )}
+            {printError && (
+              <div className="px-5.5 pt-3">
+                <ErrorAlert>{printError}</ErrorAlert>
+              </div>
+            )}
+
+            <div className="px-5.5 py-3.5">
+              <dl className="flex flex-col gap-1">
+                <Sum label={t('billing.subtotal')}>{formatPaise(totals?.subtotalPaise ?? 0)}</Sum>
+                <Sum label={t('billing.discount')}>
+                  {signedPaise(-(totals?.discountPaise ?? 0))}
+                </Sum>
+                <Sum label={t('billing.roundOff')}>{signedPaise(totals?.roundOffPaise ?? 0)}</Sum>
+              </dl>
+              <label className="mt-1.5 flex min-h-9 cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={roundOff}
+                  onChange={(event) => setRoundOff(event.target.checked)}
+                  className="size-5 shrink-0 accent-blue-700"
+                />
+                <span>{t('billing.roundOffToggle')}</span>
+              </label>
+            </div>
+
+            <div ref={customerRef} className="border-t border-counter-rule px-5.5 py-3.5">
+              <CustomerField
+                phone={phone}
+                name={name}
+                onPhone={setPhone}
+                onName={setName}
+                keyHint={t('billing.keyCustomer')}
+              />
+            </div>
           </div>
 
-          <dl className="flex flex-col gap-1 border-t border-slate-200 pt-2 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-slate-600">{t('billing.subtotal')}</dt>
-              <dd className="tabular-nums">{formatPaise(totals?.subtotalPaise ?? 0)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">{t('billing.discount')}</dt>
-              <dd className="tabular-nums">−{formatPaise(totals?.discountPaise ?? 0)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">{t('billing.roundOff')}</dt>
-              <dd className="tabular-nums">
-                {(totals?.roundOffPaise ?? 0) >= 0 ? '+' : '−'}
-                {formatPaise(Math.abs(totals?.roundOffPaise ?? 0))}
-              </dd>
-            </div>
-          </dl>
-          <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={roundOff}
-              onChange={(event) => setRoundOff(event.target.checked)}
-              className="size-5 accent-blue-700"
-            />
-            <span>{t('billing.roundOffToggle')}</span>
-          </label>
-
-          <div ref={customerRef} className="border-t border-slate-200 pt-2">
-            <CustomerField
-              phone={phone}
-              name={name}
-              onPhone={setPhone}
-              onName={setName}
-              keyHint={t('billing.keyCustomer')}
-            />
-          </div>
-
-          {confirmClear && (
-            <ConfirmBar
-              message={t('billing.clear.message', { count: lines.length })}
-              confirmLabel={t('billing.clear.confirm')}
-              onConfirm={() => {
-                clearBill();
-                focusPicker();
-              }}
-              onCancel={() => {
-                setConfirmClear(false);
-                focusPicker();
-              }}
-            />
-          )}
-
-          <div className="mt-auto flex flex-col gap-1 pt-2">
-            <Button
+          <div className="shrink-0 bg-white px-5.5 pt-3 pb-4.5 max-lg:sticky max-lg:bottom-0 max-lg:border-t max-lg:border-counter-rule">
+            {confirmClear && (
+              <div className="pb-3">
+                <ConfirmBar
+                  message={t('billing.clear.message', { lines: linesText(lines.length) })}
+                  confirmLabel={t('billing.clear.confirm')}
+                  onConfirm={() => {
+                    clearBill();
+                    focusPicker();
+                  }}
+                  onCancel={() => {
+                    setConfirmClear(false);
+                    focusPicker();
+                  }}
+                />
+              </div>
+            )}
+            {lines.length === 0 && (
+              <p className="pb-2 text-sm text-counter-muted">{t('billing.payHint')}</p>
+            )}
+            <BigButton
               disabled={!bill.summary.ready || createBill.isPending}
               onClick={openPayment}
               aria-keyshortcuts={t('billing.keyPayment')}
-              className="h-14 text-xl"
+              keyHint={t('billing.keyPayment')}
             >
+              <CardIcon className="size-7" />
               {t('billing.pay.open')}
-              <KeyHint onPrimary>{t('billing.keyPayment')}</KeyHint>
-            </Button>
-            {!bill.summary.ready && (
-              <p className="text-sm text-slate-600">{t('billing.payHint')}</p>
-            )}
+            </BigButton>
           </div>
         </aside>
       </div>
@@ -416,6 +441,6 @@ export function BillingPage() {
           onClose={closePayment}
         />
       )}
-    </>
+    </div>
   );
 }

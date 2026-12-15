@@ -69,21 +69,35 @@ interface FieldProps {
   hint?: string | undefined;
 }
 
-interface TextFieldProps extends FieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {}
+interface TextFieldProps extends FieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+  /** A small picture inside the box, before the text. */
+  icon?: ReactNode;
+}
 
 /** A labelled text input with an optional hint and error. */
-export function TextField({ label, error, hint, className = '', ...input }: TextFieldProps) {
+export function TextField({ label, error, hint, icon, className = '', ...input }: TextFieldProps) {
   return (
     <FieldFrame label={label} error={error} hint={hint}>
-      {(control) => (
+      {(control) => {
         // Grey while read-only (e.g. during a request). A <select> and a file box count as read-only
         // to CSS, so only typed text boxes carry this
-        <input
-          {...input}
-          {...control}
-          className={`h-11 ${input.type === 'file' ? '' : 'read-only:bg-slate-100'} ${control.className} ${className}`}
-        />
-      )}
+        const box = (
+          <input
+            {...input}
+            {...control}
+            className={`h-11 ${input.type === 'file' ? '' : 'read-only:bg-slate-100'} ${control.className} ${icon ? 'pl-10.5' : ''} ${className}`}
+          />
+        );
+        if (!icon) return box;
+        return (
+          <div className="relative">
+            {box}
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-600">
+              {icon}
+            </span>
+          </div>
+        );
+      }}
     </FieldFrame>
   );
 }

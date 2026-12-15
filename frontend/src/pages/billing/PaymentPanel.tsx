@@ -49,18 +49,20 @@ export function PaymentPanel({
       ) : (
         <legend className="sr-only">{t('billing.pay.splitTitle')}</legend>
       )}
-      {PAYMENT_MODES.map((mode) => (
-        <TextField
-          key={mode}
-          label={t(modeLabel[mode])}
-          error={summary.problems[mode]}
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0"
-          value={draft[mode]}
-          onChange={(event) => onChange({ ...draft, [mode]: event.target.value })}
-        />
-      ))}
+      <div className="grid grid-cols-3 gap-3">
+        {PAYMENT_MODES.map((mode) => (
+          <TextField
+            key={mode}
+            label={t(modeLabel[mode])}
+            error={summary.problems[mode]}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0"
+            value={draft[mode]}
+            onChange={(event) => onChange({ ...draft, [mode]: event.target.value })}
+          />
+        ))}
+      </div>
       <Button
         variant="secondary"
         disabled={totalPaise <= 0}

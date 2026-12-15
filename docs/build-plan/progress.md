@@ -452,3 +452,13 @@ Tasks 7.4–7.6 wait for PD-03, so the user asked to run the gate on Tasks 7.1�
 - **Checks:** frontend types, lint (outside `.claude/`), Prettier, `check:i18n`, 310 frontend tests, and a production build (637.4 kB JS) pass. No server, database or rule change.
 - **Not checked:** printing (the print preview cannot be driven from the browser tool; the A4 print classes were checked by reading `print/report.css`); phone widths beyond the 900 px check of the billing screen.
 - **Found on the way, not changed:** the duplicate-bill session's worktree folder (`.claude/worktrees/…`) sits inside the repo folder, so `npm run lint` and `npm run format:check` fail while it exists (729 lint errors there, none in the project's own files).
+
+**Billing counter in the approved mock's look (2026-12-15), at the user's request ("build this into the real billing page now"), from `docs/design-references/billing-mock.html`:** front end only; no rule, API or database change, and every key works as before.
+- **Top bar (every screen):** navy, with the main menu as tabs; the open tab takes the page's colour. Below 1280 px the tabs take a second row.
+- **Billing screen:** full-width panels instead of cards; a barcode mark and example text in the scan box; fixed columns with ruled empty rows; a cart picture on an empty bill; the total on blue (`TotalPanel`, also in the payment step); the keys in one line.
+- **Font:** Anek Tamil (Latin and Tamil), bundled through `@fontsource-variable/anek-tamil` 5.3.1 (OFL). Used by the top bar and the billing screen only; other screens keep the default font and colours.
+- **Small changes with it:** the scan box's match list shows stock and price; the selected line scrolls into view; the total and Pay stay in view on a short screen while the part between them scrolls; "1 line, 1 pack" instead of "1 lines · 1 packs"; no sign on a zero discount or round-off.
+- **Tests:** 2 new (signed amounts; line and pack counts). Frontend types, lint, `check:i18n`, Prettier, 323 frontend tests and a production build (646.7 kB JS) pass.
+- **Checked in the browser** on the dev app at 1366×768, 1366×620, 1920×1080, 1024×768, 820 px and 400 px: adding by name and code, 14 lines, over-stock and wrong-discount messages, F8 with change, split, Esc back, Esc-to-clear; Bills and New purchase under the new bar.
+- **Found and fixed during that check:** at 1024 px the fixed columns left no room for item names, so the table now switches layout by its own width, not the window's.
+- **Not checked:** saving a bill (it would write to the dev database), so the green saved message and printing were not re-run; the Admin's menu in the new bar.

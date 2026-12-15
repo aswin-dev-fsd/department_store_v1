@@ -1,6 +1,7 @@
 import { normalisePhone } from '@ds/shared';
 import { errorMessage } from '../../api/errors';
 import { useCustomerLookup } from '../../bills/queries';
+import { PhoneIcon } from '../../components/icons';
 import { KeyHint, TextField } from '../../components/ui';
 import { t } from '../../i18n/t';
 
@@ -35,6 +36,8 @@ export function CustomerField({ phone, name, onPhone, onName, keyHint }: Custome
         label={t('billing.customer.phone')}
         hint={typed ? undefined : t('billing.customer.phoneHint')}
         error={typed && normalised === null ? t('billing.customer.phoneFormat') : undefined}
+        icon={<PhoneIcon className="size-5" />}
+        placeholder={t('billing.customer.phonePlaceholder')}
         inputMode="tel"
         autoComplete="off"
         value={phone}

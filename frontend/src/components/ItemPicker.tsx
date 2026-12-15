@@ -1,8 +1,9 @@
-import type { Item, Page } from '@ds/shared';
+import { formatPaise, type Item, type Page } from '@ds/shared';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { api, ApiError } from '../api/client';
 import { errorMessage } from '../api/errors';
 import { t } from '../i18n/t';
+import { BarcodeIcon } from './icons';
 import { KeyHint } from './ui';
 import { itemLookupPaths, itemSearchPath } from '../purchases/paths';
 
@@ -21,6 +22,13 @@ interface ItemPickerProps {
   onIdleKey?: (key: string) => boolean;
   /** The line of help under the box; the default explains Enter and the arrow keys. */
   hint?: string;
+  /** Grey example text while the box is empty. */
+  placeholder?: string;
+  /**
+   * The billing counter's look: a taller box with a barcode mark, and a match list that also shows
+   * the stock and the price. It works the same either way.
+   */
+  counter?: boolean;
 }
 
 /** The exact item for a scanned barcode or typed code, or null when neither matches. */
@@ -58,6 +66,8 @@ export function ItemPicker({
   keyHint,
   onIdleKey,
   hint = t('picker.hint'),
+  placeholder,
+  counter = false,
 }: ItemPickerProps) {
   const id = useId();
   const listId = `${id}-list`;
@@ -156,30 +166,45 @@ export function ItemPicker({
 
   return (
     <div className="relative">
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-800">
+      <label
+        htmlFor={id}
+        className={`block ${counter ? 'mb-1.5 text-[1.0625rem] font-semibold' : 'mb-1 text-sm font-medium text-slate-800'}`}
+      >
         {label}
         {keyHint && <KeyHint>{keyHint}</KeyHint>}
       </label>
-      <input
-        id={id}
-        ref={inputRef}
-        type="text"
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={matches !== null}
-        aria-controls={listId}
-        aria-activedescendant={matches ? `${listId}-${active}` : undefined}
-        aria-describedby={`${id}-hint`}
-        aria-keyshortcuts={keyHint}
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-          setMatches(null);
-          setProblem(null);
-        }}
-        onKeyDown={onKeyDown}
-        className="h-11 w-full rounded-md border border-slate-400 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-      />
+      <div className="relative">
+        <input
+          id={id}
+          ref={inputRef}
+          type="text"
+          autoComplete="off"
+          role="combobox"
+          aria-expanded={matches !== null}
+          aria-controls={listId}
+          aria-activedescendant={matches ? `${listId}-${active}` : undefined}
+          aria-describedby={`${id}-hint`}
+          aria-keyshortcuts={keyHint}
+          placeholder={placeholder}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setMatches(null);
+            setProblem(null);
+          }}
+          onKeyDown={onKeyDown}
+          className={`w-full rounded-md bg-white ${
+            counter
+              ? 'h-13 border-2 border-navy pr-4 pl-17.5 text-xl placeholder:text-slate-500 focus-visible:border-blue-700 focus-visible:outline-3 focus-visible:outline-blue-300'
+              : 'h-11 border border-slate-400 px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700'
+          }`}
+        />
+        {counter && (
+          <span className="pointer-events-none absolute inset-y-0.5 left-0.5 grid w-13.5 place-items-center rounded-l-sm border-r border-counter-rule bg-counter-tint text-navy">
+            <BarcodeIcon className="h-5.5 w-7" />
+          </span>
+        )}
+      </div>
       <p id={`${id}-hint`} className="mt-1 text-sm text-slate-600">
         {busy ? t('picker.searching') : hint}
       </p>
@@ -206,12 +231,22 @@ export function ItemPicker({
                 event.preventDefault();
                 pick(item);
               }}
-              className={`cursor-pointer px-3 py-2 ${index === active ? 'bg-blue-100' : ''}`}
+              className={`cursor-pointer px-3 ${counter ? 'flex items-baseline gap-x-4 py-2.5' : 'py-2'} ${index === active ? 'bg-blue-100' : ''}`}
             >
               <span className="font-medium">{item.name}</span>{' '}
               <span className="text-sm text-slate-600">
                 {t('picker.codeLine', { code: item.code })}
               </span>
+              {counter && (
+                <>
+                  <span className="ml-auto text-sm whitespace-nowrap text-slate-600">
+                    {t('billing.inStock', { count: item.stock })}
+                  </span>
+                  <span className="w-24 text-right font-semibold whitespace-nowrap">
+                    {formatPaise(item.sellingPricePaise)}
+                  </span>
+                </>
+              )}
             </li>
           ))}
         </ul>

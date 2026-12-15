@@ -1,1 +1,37 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/anek-tamil/wght.css';
+
+/* The top bar and the billing counter: Anek Tamil (Latin and Tamil in one family, bundled with the
+   app) and the till's own blues. Other screens keep the default font and colours. */
+@theme {
+  --font-counter: 'Anek Tamil Variable', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --color-navy: #10213f;
+  --color-navy-light: #1d3158;
+  --color-navy-soft: #b9c6dc;
+  --color-counter: #edf1f7;
+  --color-counter-tint: #e3ecfd;
+  --color-counter-head: #d6e4fc;
+  --color-counter-rule: #d2dae7;
+  --color-counter-edge: #8494ad;
+  --color-counter-text: #14213a;
+  --color-counter-muted: #4b5b75;
+}
+
+@layer components {
+  /* Everything inside takes the counter's font and blue, shared buttons and fields included */
+  .counter-look {
+    --color-blue-700: #1552d1;
+    --color-blue-800: #0f3fa5;
+    color: var(--color-counter-text);
+    font-family: var(--font-counter);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Empty rows under the bill's lines, ruled like a bill book at the height of one line */
+  .ruled-rows {
+    background: repeating-linear-gradient(
+      #fff 0 calc(3.625rem - 1px),
+      #e7ecf4 calc(3.625rem - 1px) 3.625rem
+    );
+  }
+}
